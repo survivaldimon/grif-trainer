@@ -36,6 +36,7 @@ for (const lang of ['ru', 'en']) {
     expect(s.files[0].type).toBe('image/png');
     expect(s.files[0].size).toBeGreaterThan(5000);
     expect(s.text).toContain('riffgym.app/#blues-bass-' + lang);
+    expect(await page.evaluate(() => window.__shareTab)).toBeGreaterThan(0); // таб техники дня нарисован на картинке
     if (lang === 'en') expect(s.text).not.toMatch(CYR);
     expect(errors).toEqual([]);
   });
@@ -47,7 +48,10 @@ test('рифф дня на десктопе: без Web Share — текст с�
   const [s] = await shared(page);
   expect(s.text).toContain('riffgym.app/#en');
   expect(s.text).not.toMatch(CYR);
-  await expect(page.locator('.toast')).toBeVisible();
+  await expect(page.locator('.share-pop')).toBeVisible();
+  expect(await page.locator('.share-pop').innerText()).not.toMatch(CYR);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.share-pop [data-share-dl]')]);
+  expect(dl.suggestedFilename()).toBe('riffgym-riff.png');
   expect(errors).toEqual([]);
 });
 
@@ -56,7 +60,12 @@ test('итог: «Поделиться» без личных данных, ба�
   const showBanner = () => page.evaluate(() => { document.getElementById('accRow').hidden = false; window.dispatchEvent(new Event('grif:acc')); });
   await showBanner();
   await expect(page.locator('#signBanner')).toBeHidden();
+  // итог без сыгранного не считается тренировкой
   await page.evaluate(() => window.__grif.setView('session'));
+  await page.click('#finishBtn');
+  await page.click('#sumSave');
+  expect(await page.evaluate(() => localStorage.getItem('grif.wo'))).toBeNull();
+  await page.evaluate(() => { const G = window.__grif; G.setView('session'); G.st.running = true; for (let t = 0; t < 700; t++) G.prTick(1); });
   await page.click('#finishBtn');
   await expect(page.locator('#vSummary .perks li')).toHaveCount(3);
   await page.click('#vSummary [data-share="sum"]');

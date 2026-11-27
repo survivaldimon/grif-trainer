@@ -140,12 +140,12 @@ function pgTestsHtml(){
 // превью для невошедших: примерные данные (последние 7 дней по плану на 60–100%), явно помечено «Пример»
 function pgDemoHtml(){
   const d=dayInfo(today),T=ALLOC[st.T]?st.T:60,rows=[],f=[1,.8,0,.95,.6,1,.9];
-  for(let k=0;k<7;k++){const i=today-6+k;if(i<d.cycle*28&&!d.pre)continue;if(!f[k])continue;
+  for(let k=0;k<7;k++){const i=today-6+k;if(!f[k])continue;
     buildSession(i,T).segs.forEach(s=>{if(s.kind==='pause')return;rows.push({day_index:i,plan_min:T,kind:s.kind,ex_id:s.id&&EX[s.id]?s.id:null,grp:s.id&&EX[s.id]?libGroupOf(s.id):null,played_sec:Math.round(s.min*60*f[k])});});}
-  const D=pgDays(rows),now=pgRadar(D,d.cycle);
+  const D=pgDays(rows),c=d.cycle>0&&today-d.cycle*28<6?d.cycle-1:d.cycle,now=pgRadar(D,c);
   const strip=h=>h.replace(/ id="[^"]*"/g,'');
   return '<div class="pg-demo" aria-label="'+esc(L('Пример','Example'))+'"><div class="pg-demo-h"><span class="tag">'+esc(L('Пример','Example'))+'</span>'+esc(L('Так выглядит «Прогресс» после недели занятий. Данные выдуманы.','This is how Progress looks after a week of practice. The data is made up.'))+'</div>'+
-    '<div class="pg-grid">'+strip(pgStatusHtml(D,2))+'<div class="card"><div class="ct"><span>'+L('Минуты по дням','Minutes per day')+'</span></div>'+strip(pgColsSvg(D,d.cycle))+'</div>'+
+    '<div class="pg-grid" role="img" aria-label="'+esc(L('Пример экрана «Прогресс»: статус за 7 дней, минуты по дням, навыки','Sample Progress screen: 7-day status, minutes per day, skills'))+'">'+strip(pgStatusHtml(D,2))+'<div class="card"><div class="ct"><span>'+L('Минуты по дням','Minutes per day')+'</span></div>'+strip(pgColsSvg(D,c))+'</div>'+
     (now?'<div class="card"><div class="ct"><span>'+L('Навыки · выполнение плана','Skills · plan completion')+'</span></div>'+strip(pgRadarSvg(now,null))+'</div>':'')+'</div></div>';
 }
 function renderProgress(){

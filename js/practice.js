@@ -25,8 +25,9 @@ function prRow(k,sec,u){
 function prFlush(k){
   const sec=PR.sec[k]||0,cl=PR.clean[k];delete PR.sec[k];
   const s=st.plan&&st.plan.segs[k],u=prUser();
+  // сыгранное копится и без входа: итог показывает минуты, а «первая тренировка» (grif.wo) считается от них
+  if(s&&s.kind!=='pause'&&sec>0)PR.from[k]=(PR.from[k]||0)+sec;
   if(!s||s.kind==='pause'||!u||(sec<PR_MIN&&!cl)){delete PR.clean[k];return;}
-  PR.from[k]=(PR.from[k]||0)+sec;
   const q=prQueue();q.log.push(prRow(k,sec,u));delete PR.clean[k];
   prSave(q);
 }
@@ -42,7 +43,7 @@ function prExCount(){const ks=new Set([...Object.keys(PR.from),...Object.keys(PR
 function prCleanToday(){const dstr=isoDay(dateOfIndex(st.i)),m=lsGet('bpmClean',{});return Object.keys(EX).filter(id=>m[exKey(id)]&&m[exKey(id)].date===dstr).map(id=>({id,bpm:m[exKey(id)].bpm}));}
 function openSummary(){
   if(st.running){st.running=false;coachRun();}
-  prFlushAll();SUM.feel=0;lsSet('wo',lsGet('wo',0)+1,1);
+  prFlushAll();SUM.feel=0;if(prTotal()>=600||prExCount()>=1)lsSet('wo',lsGet('wo',0)+1,1);
   setView('summary');
 }
 function renderSummary(){

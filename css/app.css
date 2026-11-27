@@ -622,7 +622,7 @@ body.isheet-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 /* поделиться и польза входа */
-.riff-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.riff-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
 .riff-h h3{margin:0}
 .share-b{display:inline-flex;align-items:center;gap:6px}
 .share-b .ic-svg{width:16px;height:16px}
@@ -635,3 +635,6 @@ body.isheet-open{overflow:hidden}
 .pg-demo-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;margin:0 0 10px;color:var(--mut,inherit)}
 .pg-demo .tag{font-weight:700;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:10px;background:var(--nav);color:#fff}
 .pg-demo .pg-grid{pointer-events:none}
+.share-pop{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px;border-radius:18px;background:var(--card,#34373c);color:var(--fg,#f5f6f8);box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:14px}
+.share-pop[hidden]{display:none}
+.share-pop .ic-svg{width:16px;height:16px}
