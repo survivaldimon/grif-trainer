@@ -3724,7 +3724,8 @@ const GENRE_METERS={
                en:['4/4','3/4','6/8','4/4 alternating bass','2/4 ragtime','12/8','5/4','4/4, rubato in the last bar']}
 };
 Object.keys(GENRE_METERS).forEach(g=>Object.values(LIBS[g]).forEach(l=>{l.METERS=GENRE_METERS[g];}));
-const LIB_NOW=()=>LIBS[GENRE][INST];
+// у метала стиль, отличный от дэта, берёт библиотеку стиля (js/metal-styles.js)
+const LIB_NOW=()=>GENRE==='metal'&&MSTYLE!=='death'?MLIBS[MSTYLE][INST]:LIBS[GENRE][INST];
 function riffRules(){return LIB_NOW().RIFF;}
 // Активный инструмент подменяет наборы данных; план дня, тренер и рендер работают с EX/EXEN/GROUPS/TESTS/COACH.
 function applyInst(){const o=LIB_NOW();EX=o.EX;EXEN=o.EXEN;GROUPS=o.GROUPS;TESTS=o.TESTS;COACH=o.COACH;Pl.ac=INST==='acoustic';Pl.hand=HAND;}

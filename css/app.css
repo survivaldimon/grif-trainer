@@ -620,3 +620,5 @@ body.isheet-open{overflow:hidden}
   .clock{font-size:64px}.coclock{font-size:80px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.onb-ms{display:flex;flex-direction:column;gap:6px;margin-top:6px}.onb-ms .tchips{flex-wrap:wrap}
+#mstyleHint{display:block;width:100%;margin-top:4px}

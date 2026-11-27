@@ -64,7 +64,7 @@ function renderLib(){
   const fb=(g,name,k)=>'<button data-libf="'+g+'" aria-pressed="'+(LIB.g===g)+'">'+esc(name)+'<span class="n">'+k+'</span></button>';
   const d=st.plan.d,fg=d.focus,fl=gs.find(g=>g.g===fg);
   const feat=fl?'<button class="feat" data-libf="'+fg+'">'+libArt(fg,'wide')+'<span class="feat-in"><small>'+esc(L('Сегодня в фокусе','Today’s focus')+(d.pre?'':' · '+L('вариант недели ','variant of the week ')+(d.pool+1)))+'</small><b>'+esc(GN(fg)+': '+nEx(fl.list.length))+'</b></span></button>':'';
-  $('lib').innerHTML='<div class="lib-hd"><div><div class="over">'+esc(GNAME(GENRE)+' · '+INAME(INST))+'</div><h2>'+L('Упражнения','Exercises')+'</h2></div><span class="lbl" id="libN"></span></div>'+
+  $('lib').innerHTML='<div class="lib-hd"><div><div class="over">'+esc(GLABEL()+' · '+INAME(INST))+'</div><h2>'+L('Упражнения','Exercises')+'</h2></div><span class="lbl" id="libN"></span></div>'+
     '<div class="lib-tools"><input type="search" class="lib-q" id="libQ" placeholder="'+L('Поиск: название, цель, номер (B1, тремоло…)','Search: name, goal, number (B1, tremolo…)')+'" aria-label="'+L('Поиск упражнений','Search exercises')+'">'+
     '<div class="tchips lib-f" role="group" aria-label="'+L('Группы','Groups')+'">'+fb('all',L('Все','All'),n)+gs.map(g=>fb(g.g,g.name,g.list.length)).join('')+'</div></div>'+feat+
     gs.map(g=>'<div class="lib-grp" data-libg="'+g.g+'"><h3>'+esc(g.name)+'</h3><div class="lib-cards">'+g.list.map(libExHtml).join('')+'</div></div>').join('')+

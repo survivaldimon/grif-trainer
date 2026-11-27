@@ -239,7 +239,7 @@ applyTheme();
 const tuneShort=()=>{const t=TUNE[INST];return NOTES[mod(4+t.o,12)]+(t.d?' drop':'');};
 function renderStatic(){
   document.documentElement.lang=LANG;
-  document.title='RiffGym'+(LANG==='ru'?' — тренировка на гитаре и басу':' — guitar & bass practice')+(GENRE!=='metal'?' · '+GNAME(GENRE).toLowerCase():'')+(INST!=='guitar'?' · '+INAME(INST).toLowerCase():'');
+  document.title='RiffGym'+(LANG==='ru'?' — тренировка на гитаре и басу':' — guitar & bass practice')+(GENRE!=='metal'?' · '+GNAME(GENRE).toLowerCase():MSTYLE!=='death'?' · '+MSNAME(MSTYLE).toLowerCase():'')+(INST!=='guitar'?' · '+INAME(INST).toLowerCase():'');
   $('logo').innerHTML='Riff<b>Gym</b>';
   document.querySelectorAll('[data-i]').forEach(el=>{el.textContent=t(el.dataset.i);});
   $('prevDay').setAttribute('aria-label',t('prevDay'));$('nextDay').setAttribute('aria-label',t('nextDay'));
@@ -250,6 +250,9 @@ function renderStatic(){
   document.querySelectorAll('#instSw button').forEach(b=>{const k=b.dataset.inst;b.textContent=INAME(k);b.hidden=!GENRES[GENRE].includes(k);b.setAttribute('aria-pressed',String(k===INST));});
   $('genreSel').setAttribute('aria-label',t('genreLabel'));
   $('genreSel').innerHTML=GENRE_IDS.map(k=>'<option value="'+k+'"'+(k===GENRE?' selected':'')+'>'+GNAME(k)+'</option>').join('');
+  $('mstyleBar').hidden=GENRE!=='metal';$('mstyleLbl').textContent=L('Стиль','Style');$('mstyleSel').setAttribute('aria-label',L('Стиль метала','Metal style'));
+  $('mstyleSel').innerHTML=MSTYLE_IDS.map(k=>'<option value="'+k+'"'+(k===MSTYLE?' selected':'')+'>'+esc(MSNAME(k))+'</option>').join('');
+  $('mstyleHint').textContent=MSTYLE_HINT[MSTYLE]?L(...MSTYLE_HINT[MSTYLE]):'';
   $('instBar').hidden=INST==='acoustic';
   $('bassBar').hidden=INST!=='bass';
   $('instLbl').textContent=L('Струны','Strings');

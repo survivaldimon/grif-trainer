@@ -108,10 +108,10 @@ $('dayPlan').addEventListener('click',e=>{const b=e.target.closest('button[data-
 // Настройки инструмента — в шторке #instSheet (переключатели те же, что были в профиле: genreSel, instSw, strChips, tuneKey, dropChips, tuneBtn, handChips).
 // Открывают её чипы на обложке дня (жанр, инструмент и струны, строй) и строка в профиле; кнопка-камертон на обложке сразу играет «Настроиться».
 const tuneChip=()=>tuneShort()+(TUNE[INST].d?'':' '+L('стандарт','standard'));
-const instSummary=()=>GNAME(GENRE)+' · '+INAME(INST).toLowerCase()+' · '+NSTR()+L(' стр.',' str.')+' · '+tuneChip();
+const instSummary=()=>GLABEL()+' · '+INAME(INST).toLowerCase()+' · '+NSTR()+L(' стр.',' str.')+' · '+tuneChip();
 function renderInstChips(){
   const c=(k,t)=>'<button class="ichip" type="button" data-ichip="'+k+'">'+esc(t)+IC('chevron-down')+'</button>';
-  $('instChips').innerHTML=c('genre',GNAME(GENRE))+c('inst',INAME(INST)+' · '+NSTR())+c('tune',tuneChip())+'<button class="ichip tf" type="button" data-ichip="tuneup" aria-label="'+esc(L('Настроиться','Tune up'))+'" title="'+esc(L('Настроиться','Tune up'))+'">'+IC('audio-waveform')+'</button>';
+  $('instChips').innerHTML=c('genre',GLABEL())+c('inst',INAME(INST)+' · '+NSTR())+c('tune',tuneChip())+'<button class="ichip tf" type="button" data-ichip="tuneup" aria-label="'+esc(L('Настроиться','Tune up'))+'" title="'+esc(L('Настроиться','Tune up'))+'">'+IC('audio-waveform')+'</button>';
   $('instRow').innerHTML='<span class="ic g-B">'+IC('guitar')+'</span><span class="t">'+esc(L('Мой инструмент','My instrument'))+'<small>'+esc(instSummary())+'</small></span><span class="chev">'+IC('chevron-right')+'</span>';
 }
 const ISH_FOCUS={genre:'genreSel',inst:'instSw',tune:'tuneKey'};
@@ -152,9 +152,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button[data-tz]'
 /* ================= онбординг ================= */
 // Первый вход: ни жанр, ни инструмент, ни время ещё не сохранены и в адресе нет жанра, инструмента или library.
 // Выбор только записывает настройки; план дня от него не зависит.
-const ONB_SKIP=['metal','blues','jazz','funk','fingerstyle','guitar','bass','acoustic','library'];
+const ONB_SKIP=['thrash','black','djent','heavy','death','metal','blues','jazz','funk','fingerstyle','guitar','bass','acoustic','library'];
 const onbNeeded=()=>lsGet('genre',null)==null&&lsGet('inst',null)==null&&lsGet('time',null)==null&&!hashWords().some(w=>ONB_SKIP.includes(w));
-const ONB={on:false,step:0,inst:'guitar',genre:'metal',T:60};
+const ONB={on:false,step:0,inst:'guitar',genre:'metal',ms:'death',T:60};
 const ONB_INST=[['guitar','guitar',()=>L('Электрогитара','Electric guitar'),()=>L('6, 7 или 8 струн','6, 7 or 8 strings'),'#ff9500'],
   ['acoustic','music',()=>L('Акустика','Acoustic guitar'),()=>L('Блюз, джаз, фингерстайл','Blues, jazz, fingerstyle'),'#34c759'],
   ['bass','audio-waveform',()=>L('Бас-гитара','Bass guitar'),()=>L('4, 5 или 6 струн','4, 5 or 6 strings'),'#007aff']];
@@ -163,7 +163,7 @@ const ONB_GENRE={metal:['zap','#ff3b30','Скорость, точность, ч�
   jazz:['piano','#ff9500','Аккорды, арпеджио, свинг','Chords, arpeggios, swing'],
   funk:['audio-waveform','#af52de','Ритм, глушение, шестнадцатые, слэп на басу','Rhythm, muting, sixteenths, slap on bass'],
   fingerstyle:['hand','#34c759','Независимость пальцев: бас и мелодия вместе','Finger independence: bass and melody together']};
-function openOnb(){ONB.on=true;ONB.step=0;ONB.inst=INST;ONB.genre=GENRE;ONB.T=st.T;$('onb').hidden=false;document.body.classList.add('onb-open');renderOnb();}
+function openOnb(){ONB.on=true;ONB.step=0;ONB.inst=INST;ONB.genre=GENRE;ONB.ms=MSTYLE;ONB.T=st.T;$('onb').hidden=false;document.body.classList.add('onb-open');renderOnb();}
 function closeOnb(){ONB.on=false;$('onb').hidden=true;document.body.classList.remove('onb-open');}
 // обложки онбординга (img/art): у каждого инструмента и жанра своя
 const ONB_ART={guitar:'g-R',acoustic:'g-W',bass:'g-C',metal:'k-test',blues:'g-B',jazz:'g-W',funk:'g-C',fingerstyle:'g-L'};
@@ -175,7 +175,8 @@ function renderOnb(){
     body=ONB_INST.map(([k,ic,t,sub,col])=>onbOpt('inst',k,ic,col,t(),sub(),k===ONB.inst)).join('');}
   else if(s===1){h=L('Что будем играть?','What will you play?');lead=L('План дня общий для всех, кто выбрал этот жанр. Поменять можно на экране «Сегодня».','The daily plan is the same for everyone in this genre. Change it on the Today screen.');
     if(!GENRES[ONB.genre].includes(ONB.inst))ONB.genre=GENRE_IDS.find(g=>GENRES[g].includes(ONB.inst));
-    body=GENRE_IDS.filter(g=>GENRES[g].includes(ONB.inst)).map(g=>{const x=ONB_GENRE[g];return onbOpt('genre',g,x[0],x[1],GNAME(g),L(x[2],x[3])+' · '+GENRES[g].map(INAME).join(', ').toLowerCase(),g===ONB.genre);}).join('');}
+    body=GENRE_IDS.filter(g=>GENRES[g].includes(ONB.inst)).map(g=>{const x=ONB_GENRE[g];return onbOpt('genre',g,x[0],x[1],GNAME(g),L(x[2],x[3])+' · '+GENRES[g].map(INAME).join(', ').toLowerCase(),g===ONB.genre);}).join('')+
+      (ONB.genre==='metal'?'<div class="onb-ms" role="group" aria-label="'+esc(L('Стиль метала','Metal style'))+'"><span class="lbl">'+esc(L('Стиль','Style'))+'</span><div class="tchips">'+MSTYLE_IDS.map(k=>'<button class="nb" data-onb="mstyle" data-v="'+k+'" aria-pressed="'+(k===ONB.ms)+'">'+esc(MSNAME(k))+'</button>').join('')+'</div></div>':'');}
   else{h=L('Сколько времени на занятие?','How long do you practice?');lead=L('Время можно менять каждый день на экране «Сегодня». Тренер делит его на разминку, базу, фокус и остальное.','You can change it every day on the Today screen. The coach splits it into warm-up, base, focus and the rest.');
     body='<div class="onb-times">'+TIMES.map(T=>'<button class="nb" data-onb="time" data-v="'+T+'" aria-pressed="'+(T===ONB.T)+'">'+esc(timeLabel(T))+'</button>').join('')+'</div>';}
   $('onb').innerHTML='<div class="onb-in"><div class="onb-top"><div class="lang" role="group" aria-label="Language"><button data-onblang="ru" aria-pressed="'+(LANG==='ru')+'">RU</button><button data-onblang="en" aria-pressed="'+(LANG==='en')+'">EN</button></div>'+
@@ -187,6 +188,7 @@ function finishOnb(skip){
   if(!skip){
     if(ONB.inst!==INST)setInst(ONB.inst);
     if(ONB.genre!==GENRE)setGenre(ONB.genre);
+    if(GENRE==='metal'&&ONB.ms!==MSTYLE)setMStyle(ONB.ms);
     st.T=ONB.T;
   }
   lsSet('inst',INST);lsSet('genre',GENRE);lsSet('time',st.T);lsSet('lang',LANG);
@@ -194,7 +196,7 @@ function finishOnb(skip){
 }
 $('onb').addEventListener('click',e=>{
   const o=e.target.closest('[data-onb]');
-  if(o){const v=o.dataset.v;if(o.dataset.onb==='inst')ONB.inst=v;else if(o.dataset.onb==='genre')ONB.genre=v;else ONB.T=+v;renderOnb();return;}
+  if(o){const v=o.dataset.v;if(o.dataset.onb==='inst')ONB.inst=v;else if(o.dataset.onb==='genre')ONB.genre=v;else if(o.dataset.onb==='mstyle')ONB.ms=v;else ONB.T=+v;renderOnb();return;}
   const lb=e.target.closest('[data-onblang]');if(lb){setLang(lb.dataset.onblang);renderOnb();return;}
   if(e.target.closest('#onbSkip')){finishOnb(true);return;}
   if(e.target.closest('#onbBack')){ONB.step=Math.max(0,ONB.step-1);renderOnb();return;}
