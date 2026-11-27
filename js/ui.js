@@ -138,7 +138,7 @@ $('exitBtn').onclick=()=>setView('today');
 function renderViews(){
   renderNav();renderProgress();
   $('profTitle').textContent=L('Профиль','Profile');
-  $('mToggle').dataset.l=L('Метроном','Metronome');
+  renderClick();
   $('shInst').textContent=L('Мой инструмент','My instrument');$('shInstP').textContent=L('Инструмент','Instrument');$('instDone').textContent=L('Готово','Done');renderInstChips();
   $('shApp').textContent=L('Приложение','App');
   const lab=(id,ic,ru,en)=>{const b=$(id);b.innerHTML=IC(ic);b.setAttribute('aria-label',L(ru,en));b.title=L(ru,en);};

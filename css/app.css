@@ -266,6 +266,9 @@ h2.title{font:700 22px/1.12 var(--fd);letter-spacing:-.025em;margin:2px 0 6px;te
 .metro{position:sticky;bottom:0;z-index:5;display:flex;flex-direction:column;gap:10px;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:.5px solid var(--sep)}
 .mrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .mbpm{display:flex;gap:6px;align-items:center;flex:1 1 260px;min-width:0}
+.mclick{flex:0 0 auto}
+.mclick button{min-width:0;padding:8px 10px}
+.mopts select:disabled{opacity:.5}
 #mTap{height:46px;border-radius:12px;padding:0 14px}
 .mtog{height:56px;border-radius:14px;padding:0 10px;font-size:13px;font-weight:600;display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:78px}
 .mtog::before{content:attr(data-l);font-size:10.5px;font-weight:500;color:var(--sec)}
