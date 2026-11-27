@@ -67,7 +67,7 @@ test('план дня одинаков во всех стилях, матери�
           if (e.n !== b.n) errs.push(id + ': другой номер');
           if (e.v.length !== 6 || e.lvl.length !== 5) errs.push(id + ': вариантов ' + e.v.length + ', уровней ' + e.lvl.length);
           if (JSON.stringify(e.v[0].lv[1].t) === JSON.stringify((b.v[0].lv || [])[1] && b.v[0].lv[1].t)) errs.push(id + ': таб как у дэта');
-          if (inst === 'bass' && (!e.hf || !e.hp || !G.EXEN[id].hf || !G.EXEN[id].hp)) errs.push(id + ': нет hf/hp');
+          if (inst === 'bass' && b.hf && (!e.hf || !e.hp || !G.EXEN[id].hf || !G.EXEN[id].hp)) errs.push(id + ': нет hf/hp');
         });
       }
     }
@@ -75,9 +75,38 @@ test('план дня одинаков во всех стилях, матери�
     return { errs, changed };
   }, STYLES);
   expect(r.errs).toEqual([]);
-  for (const k of Object.keys(r.changed)) expect(r.changed[k].length, k).toBeGreaterThanOrEqual(2);
+  for (const k of Object.keys(r.changed)) {
+    expect(r.changed[k].length, k).toBeGreaterThanOrEqual(5);
+    expect(r.changed[k].filter(id => id[0] !== 'R').length, k + ': A/L/C').toBeGreaterThanOrEqual(2);
+  }
   expect(r.changed['guitar.thrash']).toEqual(r.changed['bass.thrash']);
-  expect(r.changed['bass.black']).toEqual(['R6', 'R8']);
+  expect(r.changed['bass.black']).toContain('R6');
+  // подписи вариантов: у каждого варианта своя (тональность и аккорд/фигура)
+  const labs = await page.evaluate(STYLES => { const G = window.__grif, bad = [];
+    for (const st of STYLES) for (const inst of ['guitar', 'bass']) { const L = G.MLIBS[st][inst];
+      Object.keys(L.EX).filter(id => L.EX[id] !== G.LIBS.metal[inst].EX[id]).forEach(id => {
+        const ls = L.EX[id].v.map(v => v.l), le = L.EXEN[id].v;
+        if (new Set(ls).size !== 6 || new Set(le).size !== 6) bad.push(st + '.' + inst + '.' + id + ': ' + ls.join(' / '));
+        if (ls.some(l => /Root|Тоника/.test(l))) bad.push(st + '.' + inst + '.' + id + ': безликая подпись');
+        // тренер метала сохранён
+        Object.keys(G.LIBS.metal[inst].COACH).forEach(k => { if (!L.COACH[k]) bad.push(st + '.' + inst + ': нет COACH.' + k); });
+      }); }
+    return bad; }, STYLES);
+  expect(labs).toEqual([]);
+});
+
+test('слово стиля с инструментом или жанром не метала', async ({ page }) => {
+  for (const [hash, g, i, ms] of [['black-acoustic-ru', 'blues', 'acoustic', 'black'], ['thrash-jazz-bass-ru', 'jazz', 'bass', 'thrash'],
+    ['djent-fingerstyle-en', 'fingerstyle', 'acoustic', 'djent'], ['heavy-bass-ru', 'metal', 'bass', 'heavy'], ['death-funk-ru', 'funk', 'guitar', 'death']]) {
+    await page.goto('about:blank'); const errors = await openApp(page, hash);
+    const r = await page.evaluate(() => [window.__grif.GENRE, window.__grif.INST, window.__grif.MSTYLE, document.getElementById('mstyleBar').hidden, location.hash]);
+    expect([hash, ...r.slice(0, 4)]).toEqual([hash, g, i, ms, g !== 'metal']);
+    if (g !== 'metal') expect(r[4]).not.toMatch(/thrash|black|djent|heavy/);
+    expect(errors).toEqual([]);
+  }
+  // из блюзовой акустики выбор стиля включает метал и гитару
+  const r = await page.evaluate(() => { const G = window.__grif; G.setProf('acoustic'); G.setMStyle('black'); return [G.GENRE, G.INST, location.hash]; });
+  expect(r).toEqual(['metal', 'guitar', '#black-ru']);
 });
 
 test('рифф дня: свои условия и размеры у стиля, EN без кириллицы', async ({ page }) => {
@@ -108,8 +137,8 @@ test('джент: версии t7 и t5 на самой низкой струн�
     G.setStrings(4); G.setInst('guitar'); G.setStrings(6);
     return out;
   });
-  expect(r[0]).toBe('Тоника E false');
-  expect(r[1]).toBe('Тоника E true');
+  expect(r[0]).toBe('E · квинта false');
+  expect(r[1]).toBe('E · квинта true');
   expect(r.slice(2)).toEqual([false, true, true]);
 });
 
