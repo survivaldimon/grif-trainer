@@ -25,6 +25,7 @@ function prRow(k,sec,u){
 function prFlush(k){
   const sec=PR.sec[k]||0,cl=PR.clean[k];delete PR.sec[k];
   const s=st.plan&&st.plan.segs[k],u=prUser();
+  if(s&&s.kind!=='pause'&&sec>=PR_MIN&&typeof mtTrack==='function')mtTrack('seg',{kind:s.kind,sec:Math.round(sec)}); // анонимные метрики (js/metrics.js)
   if(!s||s.kind==='pause'||!u||(sec<PR_MIN&&!cl)){delete PR.clean[k];return;}
   PR.from[k]=(PR.from[k]||0)+sec;
   const q=prQueue();q.log.push(prRow(k,sec,u));delete PR.clean[k];
@@ -43,6 +44,7 @@ function prCleanToday(){const dstr=isoDay(dateOfIndex(st.i)),m=lsGet('bpmClean',
 function openSummary(){
   if(st.running){st.running=false;coachRun();}
   prFlushAll();SUM.feel=0;
+  if(typeof mtTrack==='function')mtTrack('finish',{sec:Math.round(prTotal())});
   setView('summary');
 }
 function renderSummary(){
