@@ -70,13 +70,13 @@ create policy "own sessions: insert" on public.practice_sessions for insert with
 create policy "own sessions: delete" on public.practice_sessions for delete using (auth.uid() = user_id);
 
 -- ================= Анонимные метрики (2026-11-27) =================
--- Без cookies и персональных данных: did — случайный id устройства из localStorage (grif.did), без IP и User-Agent.
--- Анонимная вставка разрешена, чтение через API — нет. Представления — в схеме metrics, которую PostgREST не отдаёт;
+-- Без cookies и персональных данных: did — случайный id устройства из localStorage (grif.did); IP и User-Agent не храним
+-- (шлюз Supabase их логирует в своих журналах). Вставка — только функцией track_events, чтения через API нет. Представления — в схеме metrics, которую PostgREST не отдаёт;
 -- смотреть их владельцу в SQL Editor: select * from metrics.daily;
 create table if not exists public.events (
   id         bigint generated always as identity primary key,
-  did        text not null check (char_length(did) between 8 and 64),
-  cid        text not null check (char_length(cid) between 4 and 64),
+  did        text not null check (did ~ '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,64})$'), -- uuid или hex
+  cid        text not null check (cid ~ '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,64})$'),
   day        date not null check (day between date '2026-01-01' and current_date + 2),
   event      text not null check (event in ('visit','start','seg','finish','signin')),
   genre      text check (char_length(genre) <= 16),
@@ -92,23 +92,36 @@ create index if not exists events_day on public.events (day, event);
 create index if not exists events_did on public.events (did, day);
 alter table public.events enable row level security;
 revoke all on public.events from anon, authenticated;
-grant insert on public.events to anon, authenticated;
 drop policy if exists "events: insert" on public.events;
-create policy "events: insert" on public.events for insert to anon, authenticated with check (true);
+-- Политик нет: RLS закрывает таблицу. INSERT ... ON CONFLICT через REST (on_conflict + ignore-duplicates) под RLS
+-- требует, чтобы новая строка проходила SELECT-политику, а чтение открывать нельзя, поэтому — функция.
+-- Вставка только через track_events: пачка до 100 событий, дубликат (did, cid) пропускается (повтор после потерянного ответа),
+-- чтение таблицы по-прежнему закрыто. Строку, нарушающую CHECK, клиент отсекает заранее; если всё же пришла — падает вся пачка (400).
+create or replace function public.track_events(ev jsonb) returns void language sql security definer set search_path = public as $$
+  insert into public.events (did, cid, day, event, genre, inst, plan_min, lang, kind, sec)
+  select did, cid, day, event, genre, inst, plan_min, lang, kind, sec
+  from jsonb_to_recordset(case when jsonb_typeof(ev) = 'array' and jsonb_array_length(ev) <= 100 then ev else '[]'::jsonb end)
+    as x(did text, cid text, day date, event text, genre text, inst text, plan_min smallint, lang text, kind text, sec int)
+  on conflict (did, cid) do nothing;
+$$;
+revoke all on function public.track_events(jsonb) from public;
+grant execute on function public.track_events(jsonb) to anon, authenticated;
 
 create schema if not exists metrics;
 revoke all on schema metrics from anon, authenticated, public;
 
 -- DAU и WAU (WAU — уникальные устройства за 7 дней по этот день)
-create or replace view metrics.daily as
+create or replace view metrics.daily with (security_invoker = on) as
 with d as (select distinct day, did from public.events)
 select x.day,
   (select count(distinct did) from d where d.day = x.day) as dau,
   (select count(distinct did) from d where d.day between x.day - 6 and x.day) as wau
 from (select distinct day from d) x order by x.day desc;
 
--- Удержание по когортам первого дня: вернулся ровно на 1, 7, 30-й день (null — день ещё не наступил)
-create or replace view metrics.retention as
+-- Удержание по когортам первого дня: вернулся ровно на 1, 7, 30-й день (null — день ещё не наступил).
+-- Оговорки: в день запуска метрик (2026-11-27) все, включая давних пользователей, выглядят новой когортой;
+-- новый браузер, приватное окно или очистка данных сайта дают новое устройство — удержание занижено.
+create or replace view metrics.retention with (security_invoker = on) as
 with d as (select distinct day, did from public.events),
 f as (select did, min(day) as cohort from d group by did)
 select f.cohort, count(*) as devices,
@@ -118,7 +131,7 @@ select f.cohort, count(*) as devices,
 from f group by f.cohort order by f.cohort desc;
 
 -- Воронка по дням: устройства, которые зашли → нажали «Начать» → дошли до итога
-create or replace view metrics.funnel as
+create or replace view metrics.funnel with (security_invoker = on) as
 select day,
   count(distinct did) filter (where event = 'visit')  as visited,
   count(distinct did) filter (where event = 'start')  as started,
@@ -127,14 +140,14 @@ select day,
 from public.events group by day order by day desc;
 
 -- Время занятий по дням: сегменты от 15 с; минуты на играющее устройство
-create or replace view metrics.practice_time as
+create or replace view metrics.practice_time with (security_invoker = on) as
 select day, count(distinct did) as players, count(*) as segments,
   round(sum(sec) / 60.0, 1) as total_min,
   round(sum(sec) / 60.0 / nullif(count(distinct did), 0), 1) as avg_min_per_player
 from public.events where event = 'seg' group by day order by day desc;
 
 -- Жанры и инструменты за 30 дней
-create or replace view metrics.mix as
+create or replace view metrics.mix with (security_invoker = on) as
 select coalesce(genre, '?') as genre, coalesce(inst, '?') as inst,
   count(distinct did) as devices,
   count(*) filter (where event = 'start') as starts,
@@ -144,12 +157,3 @@ group by 1, 2 order by devices desc;
 
 revoke all on all tables in schema metrics from anon, authenticated, public;
 
--- Повтор батча (ответ потерялся в сети) не должен ронять весь батч: дубликат (did, cid) тихо пропускается.
-create or replace function public.events_skip_dup() returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  if exists (select 1 from public.events where did = new.did and cid = new.cid) then return null; end if;
-  return new;
-end $$;
-revoke all on function public.events_skip_dup() from public, anon, authenticated;
-drop trigger if exists events_skip_dup on public.events;
-create trigger events_skip_dup before insert on public.events for each row execute function public.events_skip_dup();

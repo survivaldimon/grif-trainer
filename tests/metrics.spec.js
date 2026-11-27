@@ -23,7 +23,9 @@ test('visit раз в день, start, seg, finish — в очереди; сет
   let q = await evq(page);
   expect(q.q.map(e => e.event)).toEqual(['visit']);
   const v = q.q[0];
-  expect(v.did.length).toBeGreaterThanOrEqual(8);
+  const ID = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,64})$/;
+  expect(v.did).toMatch(ID);
+  expect(v.cid).toMatch(ID);
   expect(v).toMatchObject({ day: '2026-11-04', genre: 'metal', inst: 'guitar', plan_min: 60, lang: 'en', kind: null, sec: null });
   expect(Object.keys(v).sort()).toEqual(['cid', 'day', 'did', 'event', 'genre', 'inst', 'kind', 'lang', 'plan_min', 'sec'].sort());
   // нет IP, UA и прочего
@@ -60,6 +62,15 @@ test('visit раз в день, start, seg, finish — в очереди; сет
   await page.waitForTimeout(2300); // окно отправки прошло — на file:// запросов нет, очередь цела
   expect(reqs).toEqual([]);
   expect((await evq(page)).q.length).toBe(4);
+  expect(errors).toEqual([]);
+});
+
+test('невалидное событие не попадает в очередь, старый did не того формата заменяется', async ({ page }) => {
+  await page.addInitScript(() => { try { if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', '1'); localStorage.setItem('grif.did', JSON.stringify('lb1x2zq9abc')); } } catch (e) {} });
+  const { errors } = await openApp(page, 'en');
+  const n = await page.evaluate(() => { mtTrack('nope'); mtTrack('seg', { kind: 'focus', sec: -5 }); mtTrack('seg', { kind: 'x'.repeat(40), sec: 20 }); return JSON.parse(localStorage.getItem('grif.evq')).q.length; });
+  expect(n).toBe(1);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('grif.did')))).toMatch(/^[0-9a-f-]{32,36}$/);
   expect(errors).toEqual([]);
 });
 
