@@ -62,7 +62,8 @@ let toastT=null;
 function toast(msg){let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.appendChild(el);}el.textContent=msg;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true;},2200);}
 
 document.querySelectorAll('.lang button[data-lang]').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
-window.addEventListener('hashchange',()=>{const h=hashWords();const i=h.includes('bass')?'bass':'guitar';if(i!==INST)setInst(i);const l=h.includes('en')?'en':h.includes('ru')?'ru':LANG;if(l!==LANG)setLang(l);setLib(h.includes('library'));});
+// адрес в открытой вкладке (ссылки со страниц упражнений): жанр и инструмент как при запуске, чего нет в адресе — не меняется
+window.addEventListener('hashchange',()=>{const h=hashWords();const g=GENRE_IDS.find(k=>h.includes(k)),i=['bass','acoustic','guitar'].find(k=>h.includes(k));if(g&&i)setProf(g+'-'+i);else if(g)setGenre(g);else if(i)setInst(i);const l=h.includes('en')?'en':h.includes('ru')?'ru':LANG;if(l!==LANG)setLang(l);setLib(h.includes('library'));});
 document.querySelectorAll('#themeSw button').forEach(b=>b.onclick=()=>setTheme(b.dataset.themeSet));
 document.querySelectorAll('#tabzSw button').forEach(b=>b.onclick=()=>setTabz(b.dataset.tabz));
 applyTabz();
