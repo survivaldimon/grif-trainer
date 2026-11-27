@@ -47,7 +47,7 @@ async function walkLib(page) {
   });
 }
 
-for (const inst of ['guitar', 'bass', 'blues-guitar', 'acoustic', 'blues-bass', 'jazz-guitar', 'jazz-acoustic', 'jazz-bass', 'funk-guitar', 'funk-bass', 'fingerstyle']) {
+for (const inst of ['guitar', 'bass', 'blues-guitar', 'acoustic', 'blues-bass', 'jazz-guitar', 'jazz-acoustic', 'jazz-bass', 'funk-guitar', 'funk-bass', 'fingerstyle', 'thrash-guitar', 'thrash-bass', 'black-guitar', 'black-bass', 'djent-guitar', 'djent-bass', 'heavy-guitar', 'heavy-bass']) {
   test(`раздел: каждый id из EX на месте, по группам и номерам (${inst})`, async ({ page }) => {
     const errors = await openApp(page, inst + '-library-ru');
     const res = await page.evaluate(() => {

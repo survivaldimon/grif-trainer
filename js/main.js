@@ -13,7 +13,7 @@ function setLang(l){
   writeHash();
   renderStatic();renderHeader();renderPlan();renderNow();markPlan();renderLib();
 }
-function writeHash(){const h=(GENRE!=='metal'&&GENRE!==genreFor('',INST)?GENRE+'-':'')+(INST!=='guitar'?INST+'-':'')+(LIB.on?'library-':'')+LANG;try{history.replaceState(null,'','#'+h);}catch(e){try{location.hash=h;}catch(e2){}}}
+function writeHash(){const h=(GENRE!=='metal'&&GENRE!==genreFor('',INST)?GENRE+'-':'')+(GENRE==='metal'&&MSTYLE!=='death'?MSTYLE+'-':'')+(INST!=='guitar'?INST+'-':'')+(LIB.on?'library-':'')+LANG;try{history.replaceState(null,'','#'+h);}catch(e){try{location.hash=h;}catch(e2){}}}
 // смена инструмента: другой набор упражнений, план дня строится заново
 function setInst(i){
   if(!['bass','acoustic'].includes(i))i='guitar';if(i===INST)return;
@@ -28,10 +28,17 @@ function setGenre(g){
   applyInst();writeHash();plStop();
   renderStatic();rebuild();
 }
+// стиль метала: другой материал части упражнений и рифф дня; план дня тот же. Выбор стиля включает метал.
+function setMStyle(s){
+  if(!MSTYLE_IDS.includes(s))s='death';if(s===MSTYLE&&GENRE==='metal')return;
+  MSTYLE=s;lsSet('mstyle',s);if(GENRE!=='metal'){setGenre('metal');return;}
+  applyInst();writeHash();plStop();
+  renderStatic();rebuild();
+}
 // профиль для тестов: 'guitar', 'bass', 'blues-guitar', 'acoustic', 'blues-bass'
 // и новые: 'jazz-guitar', 'jazz-acoustic', 'jazz-bass', 'funk-guitar', 'funk-bass', 'fingerstyle' (акустика)
 function setProf(p){const w=p.split('-'),g=GENRES[w[0]]?w[0]:p==='acoustic'?'blues':'metal',i=w.find(x=>['guitar','bass','acoustic'].includes(x))||GENRES[g][0];
-  if(GENRES[GENRE].includes(i))setGenre(g);setInst(i);setGenre(g);}
+  if(GENRES[GENRE].includes(i))setGenre(g);setInst(i);setGenre(g);const ms=w.find(x=>MSTYLE_IDS.includes(x));if(ms)setMStyle(ms);}
 // число струн и техника меняют только таб и указания текущего упражнения, не план и не таймер
 function setStrings(n){
   if(!GB([6,7,8],[4,5,6]).includes(n)||n===NSTR())return;
@@ -61,6 +68,7 @@ document.querySelectorAll('#tabzSw button').forEach(b=>b.onclick=()=>setTabz(b.d
 applyTabz();
 document.querySelectorAll('#instSw button').forEach(b=>b.onclick=()=>setInst(b.dataset.inst));
 $('genreSel').onchange=e=>setGenre(e.target.value);
+$('mstyleSel').onchange=e=>setMStyle(e.target.value);
 $('strChips').addEventListener('click',e=>{const b=e.target.closest('button[data-str]');if(b)setStrings(+b.dataset.str);});
 $('tuneKey').onchange=e=>setTuning(+e.target.value,TUNE[INST].d);
 $('dropChips').addEventListener('click',e=>{const b=e.target.closest('button[data-drop]');if(b)setTuning(TUNE[INST].o,b.dataset.drop==='true');});
@@ -141,6 +149,6 @@ setBpm(Mt.bpm);
 rebuild();
 setView(VIEW);
 if(onbNeeded())openOnb();
-window.__grif={setClick,grooveHits,grooveNow,drumPulse,GROOVES,outLat,audioUnlock,openInst,closeInst,renderInstChips,PR,prTick,prFlush,prQueue,PG,pgRows,pgDays,pgRadar,pgPlan,renderProgress,openSummary,openOnb,onbNeeded,ONB,setView,setPlanOpen,togglePlay,exKey,curTu,OPEN_TUNINGS,GENRES,riffMeters,subFrac,setSub,setGenre,setProf,LIBS,setTabz,NOTES,setDay,rhythmTab,setTheme,Mt,noteTxt,dropKey,TUN,TU,setTuning,tuneUp,tuneName,buildSession,coachPlan,dayInfo,resolveEx,ALLOC,TIMES,renderTab,parseTab,setLang,X,VX,getLvl,st,co,TUNINGS,tabHtml,Pl,setInst,setLib,LIB,setStrings,setHand,genEx,EX_GUITAR,EX_BASS,EXEN_GUITAR,EXEN_BASS,GROUPS_GUITAR,GROUPS_BASS,TESTS_GUITAR,TESTS_BASS};
+window.__grif={setMStyle,MLIBS,MSTYLE_IDS,setClick,grooveHits,grooveNow,drumPulse,GROOVES,outLat,audioUnlock,openInst,closeInst,renderInstChips,PR,prTick,prFlush,prQueue,PG,pgRows,pgDays,pgRadar,pgPlan,renderProgress,openSummary,openOnb,onbNeeded,ONB,setView,setPlanOpen,togglePlay,exKey,curTu,OPEN_TUNINGS,GENRES,riffMeters,subFrac,setSub,setGenre,setProf,LIBS,setTabz,NOTES,setDay,rhythmTab,setTheme,Mt,noteTxt,dropKey,TUN,TU,setTuning,tuneUp,tuneName,buildSession,coachPlan,dayInfo,resolveEx,ALLOC,TIMES,renderTab,parseTab,setLang,X,VX,getLvl,st,co,TUNINGS,tabHtml,Pl,setInst,setLib,LIB,setStrings,setHand,genEx,EX_GUITAR,EX_BASS,EXEN_GUITAR,EXEN_BASS,GROUPS_GUITAR,GROUPS_BASS,TESTS_GUITAR,TESTS_BASS};
 // активные наборы данных меняются вместе с инструментом
-['EX','EXEN','GROUPS','TESTS','COACH','INST','STRINGS','HAND','GSTR','TUNE','GENRE'].forEach(k=>Object.defineProperty(window.__grif,k,{get:()=>({EX,EXEN,GROUPS,TESTS,COACH,INST,STRINGS,HAND,GSTR,TUNE,GENRE})[k]}));
+['EX','EXEN','GROUPS','TESTS','COACH','INST','STRINGS','HAND','GSTR','TUNE','GENRE','MSTYLE'].forEach(k=>Object.defineProperty(window.__grif,k,{get:()=>({EX,EXEN,GROUPS,TESTS,COACH,INST,STRINGS,HAND,GSTR,TUNE,GENRE,MSTYLE})[k]}));

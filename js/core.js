@@ -15,7 +15,7 @@ const pickIdx=(r,n)=>Math.floor(r()*n);
 function lsGet(k,d){try{const v=localStorage.getItem('grif.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}}
 function lsSet(k,v,q){try{localStorage.setItem('grif.'+k,JSON.stringify(v));if(!q&&k!=='sync'){localStorage.setItem('grif.sync',JSON.stringify(Date.now()));}}catch(e){}if(!q&&k!=='sync')window.dispatchEvent(new Event('grif:ls'));}
 // Синхронизация с аккаунтом (Supabase, блок <script> «Аккаунт» в конце файла): только эти ключи, grif.sync — время последнего изменения
-const SYNC_KEYS=['time','click','lang','bpm','bpmEx','tests','lvl','inst','genre','strings','hand','gstrings','tuning','theme','bpmClean','tabz'];
+const SYNC_KEYS=['time','click','lang','bpm','bpmEx','tests','lvl','inst','genre','strings','hand','gstrings','tuning','theme','bpmClean','tabz','mstyle'];
 window.__grifStore={user:null,logq:()=>lsGet('logq',null),setLogq:q=>lsSet('logq',q,1),keys:SYNC_KEYS,at:()=>lsGet('sync',0),all:()=>{const o={};SYNC_KEYS.forEach(k=>{const v=lsGet(k,undefined);if(v!==undefined)o[k]=v;});return o;},put:(o,at)=>{SYNC_KEYS.forEach(k=>{if(o&&k in o)lsSet(k,o[k],1);});lsSet('sync',at,1);}};
 function dayIndexOf(d){return Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-ANCHOR)/DAY);}
 // дата YYYY-MM-DD по локальному календарю (toISOString сдвигал день назад восточнее Гринвича)
@@ -44,7 +44,11 @@ const GENRE_IDS=Object.keys(GENRES);
 // жанр, где есть инструмент i: текущий g, если подходит, иначе первый подходящий
 const genreFor=(g,i)=>GENRES[g]&&GENRES[g].includes(i)?g:GENRE_IDS.find(k=>GENRES[k].includes(i));
 // Жанр (решение автора от 2026-11-13): дэт-метал или блюз. У каждой пары «жанр + инструмент» своя библиотека; расписание общее. Акустика — только блюз.
-let GENRE=(function(){const h=hashWords();let g=GENRE_IDS.find(k=>h.includes(k));if(!g){const s=lsGet('genre','metal');g=GENRES[s]?s:'metal';}
+// Стиль метала (решение автора от 2026-11-27): настройка внутри жанра «Метал», как число струн. Меняет только материал (табы части упражнений,
+// рифф дня), план дня одинаков. death — исходный материал метала. Слово стиля в адресе включает метал: #thrash, #black-bass-en.
+const MSTYLE_IDS=['death','thrash','black','djent','heavy'];
+let MSTYLE=(function(){const h=hashWords(),w=MSTYLE_IDS.find(k=>h.includes(k));if(w)return w;const s=lsGet('mstyle','death');return MSTYLE_IDS.includes(s)?s:'death';})();
+let GENRE=(function(){const h=hashWords();let g=GENRE_IDS.find(k=>h.includes(k));if(!g&&MSTYLE_IDS.some(k=>h.includes(k)))g='metal';if(!g){const s=lsGet('genre','metal');g=GENRES[s]?s:'metal';}
   if(!GENRES[g].includes(INST)){if(h.includes(INST))return genreFor(g,INST);INST=GENRES[g][0];}return g;})();
 let STRINGS=(function(){const n=+lsGet('strings',4);return [4,5,6].includes(n)?n:4;})();
 let HAND=lsGet('hand','fingers')==='pick'?'pick':'fingers';
@@ -65,8 +69,18 @@ const UI={
 };
 const t=k=>UI[LANG][k];
 const INAME=k=>k==='bass'?L('Бас','Bass'):k==='acoustic'?L('Акустика','Acoustic'):L('Гитара','Guitar');
-const GENRE_NAMES={metal:['Дэт-метал','Death metal'],blues:['Блюз','Blues'],jazz:['Джаз','Jazz'],funk:['Фанк','Funk'],fingerstyle:['Фингерстайл','Fingerstyle']};
+const GENRE_NAMES={metal:['Метал','Metal'],blues:['Блюз','Blues'],jazz:['Джаз','Jazz'],funk:['Фанк','Funk'],fingerstyle:['Фингерстайл','Fingerstyle']};
 const GNAME=k=>L(...GENRE_NAMES[k]);
+const MSTYLE_NAMES={death:['Дэт','Death'],thrash:['Трэш','Thrash'],black:['Блэк','Black'],djent:['Джент','Djent'],heavy:['Хэви / пауэр','Heavy / power']};
+const MSNAME=k=>L(...MSTYLE_NAMES[k]);
+// подсказка под выбором стиля: что меняется в материале
+const MSTYLE_HINT={death:['Исходный материал: скорость, точность, техника.','The original material: speed, precision, technique.'],
+  thrash:['Даунпикинг, галоп, палм-мьют и открытые аккорды.','Downpicking, gallops, palm mute and open chords.'],
+  black:['Тремоло, открытые аккорды с диссонансом, тремоло-мелодии.','Tremolo, open dissonant chords, tremolo melodies.'],
+  djent:['Брейкдауны, полиритмы, синкопы. Лучше на 7–8 струнах или в drop.','Breakdowns, polyrhythms, syncopation. Best on 7 or 8 strings or in drop tuning.'],
+  heavy:['Галоп, гармонии в терцию, мелодичные риффы.','Gallops, harmonies in thirds, melodic riffs.']};
+// жанр с уточнением стиля для подписей: «Метал · Трэш»
+const GLABEL=()=>GENRE==='metal'?GNAME('metal')+' · '+MSNAME(MSTYLE):GNAME(GENRE);
 const ABOUT={
   ru:['Программа одна для всех. Тренировка определяется датой: у всех, кто открыл RiffGym в этот день, она одинаковая.','Жанр (дэт-метал, блюз, джаз, фанк, фингерстайл) и инструмент (электрогитара, акустика, бас) выбирают библиотеку упражнений, расписание у всех одно. Сменить их можно в профиле.','Главная настройка — время. Чем его меньше, тем раньше выпадают блоки с конца списка: сначала музыка, затем поддержка. Фокус дня остаётся всегда. Сложность выбирается уровнем прямо на упражнении.','Темп у каждого свой. <b>Чистый темп</b> — самый быстрый, на котором ты играешь без ошибок и без зажима. <b>Рабочий</b> — на 10% ниже. Протокол недели говорит, что с ними делать.','Неделя: ритм, арпеджио, левая рука — каждый фокус дважды, в воскресенье связки техник. База — каждый день.','Цикл 4 недели: объём → наращивание → скорость → разгрузка с тестами в последнее воскресенье. Каждый цикл меняется лад, каждую неделю — вариант упражнений.','Анонимная статистика посещений — Cloudflare Web Analytics: без cookies и без личных данных. Без входа настройки и результаты хранятся только в твоём браузере. Вход необязателен: он переносит настройки между устройствами и записывает занятия для экрана «Прогресс».'],
   en:['One program for everyone. The workout is set by the date: everyone who opens RiffGym on a given day gets the same one.','Genre (death metal, blues, jazz, funk, fingerstyle) and instrument (electric guitar, acoustic, bass) pick the exercise library; the schedule is the same for everyone. You can change them in your profile.','The main setting is time. The less you have, the earlier blocks drop from the end of the list: music first, then maintenance. The day’s focus always stays. Difficulty is a level you pick right on the exercise.','Tempo is personal. <b>Clean tempo</b> is the fastest you can play with no mistakes and no tension. <b>Working tempo</b> is 10% below it. The week protocol tells you what to do with them.','Week: rhythm, arpeggios and left hand, each focus twice, with technique combinations on Sunday. Base runs every day.','4-week cycle: volume → build → speed → deload, with tests on the last Sunday. Each cycle brings a new scale, each week a new exercise variant.','Anonymous visit stats via Cloudflare Web Analytics: no cookies and no personal data. Without signing in, your settings and results stay in your browser only. Signing in is optional: it carries your settings across devices and logs your practice for the Progress screen.']
