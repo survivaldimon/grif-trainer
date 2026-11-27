@@ -403,33 +403,49 @@ const METERS={'4/4':[4],'3/4':[3],'6/8':[3,3],'5/8':[3,2],'7/8':[2,2,3],'9/8':[2
 const Mt={ctx:null,on:false,bpm:clamp(lsGet('bpm',100),30,320),meter:'4/4',sub:1,sw:false,burst:0,ladder:false,next:0,pulse:0,subi:0,bar:0,bc:0,timer:null,q:[],nodes:[],mode:'metro',groove:'auto'};
 // Звук на телефонах (аудит 2026-11-27):
 // - AudioContext создаётся и «будится» в обработчике жеста (pointerdown/keydown/touchend): iOS иначе держит его в suspended;
-// - iOS глушит Web Audio переключателем «Бесшумно»: просим категорию playback (navigator.audioSession, Safari 17+),
-//   а где её нет — держим зацикленный беззвучный <audio>, который переводит сессию в playback;
+// - iOS глушит Web Audio переключателем «Бесшумно». Обход — категория playback (navigator.audioSession, Safari 17+)
+//   или беззвучный <audio> в цикле (старые iOS). Оба останавливают музыку пользователя (играют под песни) и держат
+//   плашку на экране блокировки, поэтому включаются только пока звучит метроном/барабаны/плеер (soundOn) и
+//   снимаются в metroStop/plStop (soundOff): сессия возвращается в 'auto', элемент на паузе;
 // - после сворачивания/блокировки (state suspended или interrupted) — resume при возврате и на следующем жесте;
 // - фоновая вкладка: таймеры дросселируются до ~1 с, поэтому запас планирования растёт (LA), а отставшая сетка
 //   догоняет часы без «пачки» щелчков; запланированные узлы метронома снимаются при остановке (mtKill).
 function audio(){try{if(!Mt.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;Mt.ctx=new C({latencyHint:'interactive'});}if(Mt.ctx.state!=='running'&&Mt.ctx.state!=='closed'){const r=Mt.ctx.resume();if(r&&r.catch)r.catch(()=>{});}return Mt.ctx;}catch(e){return null;}}
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-let silentEl=null;
+let silentEl=null,silentUri=null,silentBad=false;
 function silentWav(){
-  // 0,5 с тишины, 8 кГц, 8 бит: отдельный файл не нужен
+  // 0,5 с тишины, 8 кГц, 8 бит: отдельный файл не нужен; строится один раз
+  if(silentUri)return silentUri;
   const n=4000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,x)=>{for(let i=0;i<x.length;i++)b[o+i]=x.charCodeAt(i);};
   w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
   v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
-  let t='';b.forEach(x=>{t+=String.fromCharCode(x);});return 'data:audio/wav;base64,'+btoa(t);
+  let t='';b.forEach(x=>{t+=String.fromCharCode(x);});return silentUri='data:audio/wav;base64,'+btoa(t);
+}
+// звук пошёл: обход беззвучного режима на время игры
+function soundOn(){
+  try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback';}catch(e){}
+  if(!IOS||navigator.audioSession||silentBad)return;
+  try{
+    if(!silentEl){silentEl=document.createElement('audio');silentEl.setAttribute('playsinline','');silentEl.loop=true;silentEl.preload='auto';silentEl.src=silentWav();}
+    if(silentEl.paused){const r=silentEl.play();if(r&&r.catch)r.catch(()=>{silentBad=true;});} // отказ — больше не пробуем
+  }catch(e){silentBad=true;}
+}
+// всё стихло: отдать звук системе, музыка пользователя не прерывается
+function soundOff(){
+  if(Mt.on||Pl.on)return;
+  try{if(navigator.audioSession&&navigator.audioSession.type!=='auto')navigator.audioSession.type='auto';}catch(e){}
+  if(silentEl&&!silentEl.paused)try{silentEl.pause();}catch(e){}
 }
 function audioUnlock(){
   const c=audio();if(!c)return;
-  try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback';}catch(e){}
-  if(IOS&&!navigator.audioSession&&!silentEl){
-    try{silentEl=document.createElement('audio');silentEl.setAttribute('playsinline','');silentEl.loop=true;silentEl.preload='auto';silentEl.src=silentWav();const r=silentEl.play();if(r&&r.catch)r.catch(()=>{silentEl=null;});}catch(e){silentEl=null;}
-  }else if(silentEl&&silentEl.paused){try{const r=silentEl.play();if(r&&r.catch)r.catch(()=>{});}catch(e){}}
+  if(Mt.on||Pl.on)soundOn(); // жест во время игры — повторить запуск обхода
   if(!Mt.unl){Mt.unl=true;try{const b=c.createBuffer(1,1,c.sampleRate),s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(0);}catch(e){}}
 }
-['pointerdown','keydown','touchend'].forEach(ev=>window.addEventListener(ev,()=>{if(!Mt.ctx||Mt.ctx.state!=='running'||!Mt.unl||(silentEl&&silentEl.paused))audioUnlock();},{capture:true,passive:true}));
+['pointerdown','keydown','touchend'].forEach(ev=>window.addEventListener(ev,()=>{if(!Mt.ctx||Mt.ctx.state!=='running'||!Mt.unl||((Mt.on||Pl.on)&&silentEl&&silentEl.paused&&!silentBad))audioUnlock();},{capture:true,passive:true}));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Mt.ctx&&Mt.ctx.state!=='running')audio();});
 window.addEventListener('pageshow',()=>{if(Mt.ctx&&Mt.ctx.state!=='running')audio();});
-// запас планирования: на виду 0,12 с, в фоне (таймеры раз в ~1 с) — 1,5 с
+// запас планирования: на виду 0,12 с, в фоне (таймеры раз в ~1 с) — 1,5 с.
+// Поэтому в фоне смена bpm, грува, деления слышна с задержкой до LA(): уже запланированные удары не переигрываются.
 const LA=()=>document.hidden?1.5:0.12;
 // задержка вывода: звук, запланированный на t, слышен около t+lat — на неё сдвигаем подсветку долей и нот
 function outLat(){const c=Mt.ctx;if(!c)return 0;const l=(c.outputLatency||0)+(c.baseLatency||0);return l>0&&l<0.5?l:0;}
@@ -474,8 +490,8 @@ function draw(){
   requestAnimationFrame(draw);
 }
 function renderDots(){const gs=groupStarts();$('dots').innerHTML=Array.from({length:meterPulses()},(_,k)=>'<i class="'+(gs.has(k)?'g':'')+'"></i>').join('');}
-function metroStart(at){const c=audio();if(!c){toast(L('Звук недоступен в этом браузере','Sound is not available in this browser'));return;}Mt.on=true;Mt.pulse=0;Mt.subi=0;Mt.bar=0;Mt.bc=0;Mt.q=[];Mt.next=at!=null?at:c.currentTime+0.08;schedule();Mt.timer=setInterval(schedule,25);$('mToggle').textContent=t('mOff');requestAnimationFrame(draw);wantWake();}
-function metroStop(){Mt.on=false;clearInterval(Mt.timer);Mt.timer=null;mtKill();$('mToggle').textContent=t('mOn');$('mState').textContent='';$('mState').className='mstate';[...$('dots').children].forEach(el=>el.classList.remove('on','r'));}
+function metroStart(at){const c=audio();if(!c){toast(L('Звук недоступен в этом браузере','Sound is not available in this browser'));return;}Mt.on=true;Mt.pulse=0;Mt.subi=0;Mt.bar=0;Mt.bc=0;Mt.q=[];Mt.next=at!=null?at:c.currentTime+0.08;schedule();Mt.timer=setInterval(schedule,25);$('mToggle').textContent=t('mOff');requestAnimationFrame(draw);wantWake();soundOn();}
+function metroStop(){Mt.on=false;clearInterval(Mt.timer);Mt.timer=null;mtKill();soundOff();$('mToggle').textContent=t('mOn');$('mState').textContent='';$('mState').className='mstate';[...$('dots').children].forEach(el=>el.classList.remove('on','r'));}
 // снять уже запланированные, но не прозвучавшие удары (в фоне запас до 1,5 с)
 function mtKill(){const c=Mt.ctx,now=c?c.currentTime:0;Mt.nodes.forEach(x=>{if(x.t>now)try{x.o.stop(now);}catch(e){}});Mt.nodes=[];}
 function curExKey(){const s=st.plan&&st.plan.segs[st.cur];return s&&s.id?exKey(s.id):null;}
@@ -652,7 +668,7 @@ function plStart(box,once,re){
     Pl.next=tp+mod(n-p,n)*sp;
     if(Pl.next<c.currentTime+0.05)Pl.next+=n*sp;
   }
-  Pl.on=true;Pl.timer=setInterval(plTick,25);plTick();requestAnimationFrame(plDraw);plButtons();
+  Pl.on=true;soundOn();Pl.timer=setInterval(plTick,25);plTick();requestAnimationFrame(plDraw);plButtons();
 }
 function plStop(){
   if(!Pl.on)return;
@@ -661,7 +677,7 @@ function plStop(){
   Pl.voices.forEach(v=>{try{v.g.gain.cancelScheduledValues(now);v.g.gain.setTargetAtTime(0,now,0.01);v.src.stop(now+0.06);if(v.lfo)v.lfo.stop(now+0.06);}catch(e){}});
   Pl.voices=[];Pl.q=[];
   if(Pl.box)Pl.box.querySelectorAll('.on[data-e]').forEach(el=>el.classList.remove('on'));
-  plButtons();Pl.box=null;Pl.key=null;
+  plButtons();Pl.box=null;Pl.key=null;soundOff();
 }
 $('nowBody').addEventListener('click',e=>{const b=e.target.closest('button[data-play]');if(!b)return;const box=b.closest('.tabbox');if(Pl.on&&Pl.box===box)plStop();else plStart(box);});
 $('nowBody').addEventListener('change',e=>{if(e.target.matches('input[data-loop]')){Pl.loop=e.target.checked;document.querySelectorAll('input[data-loop]').forEach(x=>{x.checked=Pl.loop;});}});
