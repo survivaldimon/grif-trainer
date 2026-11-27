@@ -41,11 +41,14 @@ $('tabbar').addEventListener('click',e=>{const b=e.target.closest('button[data-v
 const KIND_IC={warm:'audio-waveform',base:'guitar',focus:'target',maint:'repeat',combo:'layers',music:'music',pause:'coffee',test:'clipboard-check'};
 const GROUP_IC={R:'drum',A:'trending-up',L:'hand',C:'layers'};
 const kindIc=(k,big,g)=>'<span class="ic k-'+k+(g?' g-'+g:'')+(big?' big':'')+'">'+IC(g&&GROUP_IC[g]||KIND_IC[k]||'music')+'</span>';
+// что даёт вход: три пункта, общие для баннера, «Прогресса» и итога
+const SIGN_PERKS=()=>[['history',L('История занятий и график минут по дням цикла','Practice history and a chart of minutes per day of the cycle')],['trending-up',L('Чистый темп по неделям: видно, как растёт скорость','Clean tempo week by week: watch your speed grow')],['smartphone',L('Настройки и темпы на всех устройствах','Settings and tempos on all your devices')]];
+const signPerksHtml=()=>'<ul class="perks">'+SIGN_PERKS().map(p=>'<li>'+IC(p[0])+'<span>'+esc(p[1])+'</span></li>').join('')+'</ul>';
 // «Войдите, чтобы сохранять занятия»: только если вход доступен (строка аккаунта в профиле видна) и пользователь не вошёл
 function renderSignBanner(){
   const b=$('signBanner'),row=$('accRow'),u=window.__grifStore&&window.__grifStore.user;
-  b.hidden=!(row&&!row.hidden)||!!u;if(b.hidden)return;
-  b.innerHTML='<span class="st"><small>'+IC('music')+esc(L('Ваш прогресс','Your progress'))+'</small><b>'+esc(L('Войдите, чтобы сохранять занятия','Sign in to save your progress'))+'</b><span>'+esc(L('Минуты, навыки и чистый темп — на всех устройствах','Minutes, skills and clean tempo on all your devices'))+'</span></span><span class="go">'+IC('log-in')+esc(L('Войти','Sign in'))+'</span>';
+  b.hidden=!(row&&!row.hidden)||!!u||!(lsGet('wo',0)>=1);if(b.hidden)return;
+  b.innerHTML='<span class="st"><small>'+IC('music')+esc(L('Первая тренировка позади','First workout done'))+'</small><b>'+esc(L('Войдите, чтобы видеть свой рост','Sign in to see your progress'))+'</b><span>'+esc(L('История и график, чистый темп по неделям, синхронизация между устройствами','History and charts, clean tempo by week, sync across devices'))+'</span></span><span class="go">'+IC('log-in')+esc(L('Войти','Sign in'))+'</span>';
 }
 $('signBanner').addEventListener('click',e=>{e.preventDefault();setView('profile');const i=document.getElementById('accIn');if(i)i.click();});
 ['grif:user','grif:acc'].forEach(ev=>window.addEventListener(ev,()=>{if(VIEW==='today')renderSignBanner();}));

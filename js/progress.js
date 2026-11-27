@@ -137,13 +137,24 @@ function pgTestsHtml(){
   return '<div class="card" id="pgTests"><div class="ct"><span>'+L('Тесты цикла','Cycle tests')+'</span><span class="mut">'+esc(next===today?L('сегодня','today'):dateText(dateOfIndex(next)))+'</span></div>'+
     (rows||'<p class="mut pg-empty">'+esc(L('Результатов пока нет. Тесты — в последнее воскресенье цикла, сразу после разминки.','No results yet. Tests come on the last Sunday of the cycle, right after the warm-up.'))+'</p>')+'</div>';
 }
+// превью для невошедших: примерные данные (последние 7 дней по плану на 60–100%), явно помечено «Пример»
+function pgDemoHtml(){
+  const d=dayInfo(today),T=ALLOC[st.T]?st.T:60,rows=[],f=[1,.8,0,.95,.6,1,.9];
+  for(let k=0;k<7;k++){const i=today-6+k;if(!f[k])continue;
+    buildSession(i,T).segs.forEach(s=>{if(s.kind==='pause')return;rows.push({day_index:i,plan_min:T,kind:s.kind,ex_id:s.id&&EX[s.id]?s.id:null,grp:s.id&&EX[s.id]?libGroupOf(s.id):null,played_sec:Math.round(s.min*60*f[k])});});}
+  const D=pgDays(rows),c=d.cycle>0&&today-d.cycle*28<6?d.cycle-1:d.cycle,now=pgRadar(D,c);
+  const strip=h=>h.replace(/ id="[^"]*"/g,'');
+  return '<div class="pg-demo" aria-label="'+esc(L('Пример','Example'))+'"><div class="pg-demo-h"><span class="tag">'+esc(L('Пример','Example'))+'</span>'+esc(L('Так выглядит «Прогресс» после недели занятий. Данные выдуманы.','This is how Progress looks after a week of practice. The data is made up.'))+'</div>'+
+    '<div class="pg-grid" role="img" aria-label="'+esc(L('Пример экрана «Прогресс»: статус за 7 дней, минуты по дням, навыки','Sample Progress screen: 7-day status, minutes per day, skills'))+'">'+strip(pgStatusHtml(D,2))+'<div class="card"><div class="ct"><span>'+L('Минуты по дням','Minutes per day')+'</span></div>'+strip(pgColsSvg(D,c))+'</div>'+
+    (now?'<div class="card"><div class="ct"><span>'+L('Навыки · выполнение плана','Skills · plan completion')+'</span></div>'+strip(pgRadarSvg(now,null))+'</div>':'')+'</div></div>';
+}
 function renderProgress(){
   $('progTitle').textContent=L('Прогресс','Progress');
   const d=dayInfo(today);
   $('progOver').textContent=d.pre?L('Вводная неделя','Intro week'):L('Цикл ','Cycle ')+(d.cycle+1)+' · '+PH(d.week).name;
   const body=$('progBody'),u=prUser();
   if(!u){
-    body.innerHTML='<div class="card empty" id="pgSignIn"><span class="ic k-focus big">'+IC('chart-column')+'</span><h3>'+L('Статистика — для вошедших','Stats are for signed-in users')+'</h3><p>'+L('Войдите в профиле: занятия будут записываться сами, а здесь появятся минуты по дням цикла, выполнение плана по навыкам и рост чистого темпа.','Sign in from your profile: sessions are logged automatically, and here you will see minutes per day of the cycle, plan completion by skill and clean-tempo growth.')+'</p><button class="btn nb" data-pgsign>'+IC('log-in')+L('В профиль','Profile')+'</button></div>'+pgTestsHtml();
+    body.innerHTML='<div class="card empty" id="pgSignIn"><span class="ic k-focus big">'+IC('chart-column')+'</span><h3>'+L('Статистика — для вошедших','Stats are for signed-in users')+'</h3><p>'+L('Войдите: занятия будут записываться сами. Что вы получите:','Sign in and your sessions are logged automatically. What you get:')+'</p>'+signPerksHtml()+'<button class="btn nb" data-pgsign>'+IC('log-in')+L('Войти','Sign in')+'</button></div>'+pgDemoHtml()+pgTestsHtml();
     return;
   }
   if(VIEW==='progress')pgLoad(false);
@@ -165,7 +176,7 @@ function renderProgress(){
     pgTestsHtml()+'</div>';
 }
 $('vProgress').addEventListener('click',e=>{
-  if(e.target.closest('[data-pgsign]')){setView('profile');return;}
+  if(e.target.closest('[data-pgsign]')){setView('profile');const i=document.getElementById('accIn');if(i)i.click();return;}
   if(e.target.closest('[data-pgall]')){PG.all=!PG.all;renderProgress();}
 });
 window.addEventListener('grif:user',()=>{pgReset();if(VIEW==='progress')renderProgress();});

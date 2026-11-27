@@ -26,8 +26,9 @@ function prFlush(k){
   const sec=PR.sec[k]||0,cl=PR.clean[k];delete PR.sec[k];
   const s=st.plan&&st.plan.segs[k],u=prUser();
   if(s&&s.kind!=='pause'&&sec>=PR_MIN&&typeof mtTrack==='function')mtTrack('seg',{kind:s.kind,sec:Math.round(sec)}); // анонимные метрики (js/metrics.js)
+  // сыгранное копится и без входа: итог показывает минуты, а «первая тренировка» (grif.wo) считается от них
+  if(s&&s.kind!=='pause'&&sec>0)PR.from[k]=(PR.from[k]||0)+sec;
   if(!s||s.kind==='pause'||!u||(sec<PR_MIN&&!cl)){delete PR.clean[k];return;}
-  PR.from[k]=(PR.from[k]||0)+sec;
   const q=prQueue();q.log.push(prRow(k,sec,u));delete PR.clean[k];
   prSave(q);
 }
@@ -45,6 +46,7 @@ function openSummary(){
   if(st.running){st.running=false;coachRun();}
   prFlushAll();SUM.feel=0;
   if(typeof mtTrack==='function')mtTrack('finish',{sec:Math.round(prTotal())});
+  if(prTotal()>=600||prExCount()>=1)lsSet('wo',lsGet('wo',0)+1,1);
   setView('summary');
 }
 function renderSummary(){
@@ -56,7 +58,8 @@ function renderSummary(){
     '<div class="card"><div class="sum-h">'+L('Как ощущения?','How did it feel?')+'</div><div class="feel" role="group">'+[1,2,3,4,5].map(n=>'<button class="nb" data-feel="'+n+'" aria-pressed="'+(SUM.feel===n)+'">'+n+'</button>').join('')+'</div>'+
     '<div class="feelab"><span>'+L('Тяжело, был зажим','Hard, I was tense')+'</span><span>'+L('Легко','Easy')+'</span></div>'+
     '<textarea id="sumNote" maxlength="2000" rows="3" placeholder="'+L('Заметка: что получилось, что нет','Note: what worked, what did not')+'"></textarea></div>'+
-    (u?'':'<div class="card sum-in">'+IC('log-in')+'<p>'+L('Войдите в профиле, чтобы сохранять занятия и видеть прогресс.','Sign in from your profile to keep your sessions and see your progress.')+'</p><button class="btn nb" id="sumSignIn">'+L('В профиль','Profile')+'</button></div>')+
+    (u?'':'<div class="card sum-in"><div class="sum-h">'+IC('log-in')+L('Это занятие не сохранится','This session will not be saved')+'</div><p>'+L('Войдите — и с этого дня записи пойдут сами:','Sign in and from today your sessions are logged automatically:')+'</p>'+signPerksHtml()+'<button class="btn nb" id="sumSignIn">'+L('Войти','Sign in')+'</button></div>')+
+    shareBtn('sum')+
     '<button class="btn-pri" id="sumSave">'+(u?L('Сохранить','Save'):L('Готово','Done'))+'</button>';
 }
 function saveSummary(){
@@ -71,6 +74,6 @@ function saveSummary(){
 $('vSummary').addEventListener('click',e=>{
   const f=e.target.closest('button[data-feel]');if(f){SUM.feel=+f.dataset.feel;document.querySelectorAll('#vSummary [data-feel]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.feel===SUM.feel)));return;}
   if(e.target.closest('#sumSave'))saveSummary();
-  else if(e.target.closest('#sumSignIn'))setView('profile');
+  else if(e.target.closest('#sumSignIn')){setView('profile');const i=document.getElementById('accIn');if(i)i.click();}
 });
 $('finishBtn').onclick=openSummary;
