@@ -71,7 +71,7 @@ function renderToday(){
   if(!st.plan)return;
   const d=st.plan.d,segs=st.plan.segs,T=st.plan.T;
   $('todayTitle').textContent=st.i===today?L('Сегодня','Today'):(LANG==='en'?['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']:['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'])[mod(d.date.getDay()-1,7)];
-  renderSignBanner();
+  renderSignBanner();if(typeof hbRender==='function')hbRender();
   // обложка дня — группа фокуса; метки: фаза, день цикла, цикл, тесты
   $('woCard').className='hero wo g-'+(d.pre?'H':d.focus);
   renderInstChips();

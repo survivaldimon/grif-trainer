@@ -620,3 +620,17 @@ body.isheet-open{overflow:hidden}
   .clock{font-size:64px}.coclock{font-size:80px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* привычка: серия дней на «Сегодня», установка и напоминание в профиле (js/habit.js) */
+.streak{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:12px 16px}
+.streak .hbi{width:28px;height:28px;flex:none;fill:none;stroke:var(--sec);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.streak.on .hbi{stroke:var(--timer);fill:color-mix(in srgb,var(--timer) 25%,transparent)}
+.streak .hbt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.streak .hbt b{font-family:var(--fd);font-size:17px;color:var(--fg)}
+.streak .hbt span,.streak .hbb span{font-size:13px;color:var(--sec)}
+.streak .hbb{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.streak .hbb b{font-family:var(--fd);font-size:17px;color:var(--fg)}
+#installRow .hint,#remindRow .hint{flex-basis:100%;margin:0;font-size:13px;color:var(--sec)}
+.rmd{display:inline-flex;align-items:center;gap:8px}
+.rmd input[type=time]{font:inherit;color:var(--fg);background:var(--card2);border:0;border-radius:8px;padding:4px 8px}
+.rmd input[type=checkbox]{width:20px;height:20px;accent-color:var(--nav)}
