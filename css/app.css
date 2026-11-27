@@ -620,3 +620,18 @@ body.isheet-open{overflow:hidden}
   .clock{font-size:64px}.coclock{font-size:80px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* поделиться и польза входа */
+.riff-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.riff-h h3{margin:0}
+.share-b{display:inline-flex;align-items:center;gap:6px}
+.share-b .ic-svg{width:16px;height:16px}
+#vSummary>.share-b{width:100%;justify-content:center;margin:0 0 10px}
+.perks{list-style:none;margin:8px 0 12px;padding:0;display:flex;flex-direction:column;gap:8px;text-align:left}
+.perks li{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.35}
+.perks .ic-svg{flex:none;width:18px;height:18px;color:var(--nav)}
+.sum-in .sum-h{display:flex;align-items:center;gap:8px}
+.pg-demo{margin-top:14px;padding:12px;border:1.5px dashed var(--line,rgba(128,128,128,.4));border-radius:20px;opacity:.92}
+.pg-demo-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;margin:0 0 10px;color:var(--mut,inherit)}
+.pg-demo .tag{font-weight:700;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:10px;background:var(--nav);color:#fff}
+.pg-demo .pg-grid{pointer-events:none}
