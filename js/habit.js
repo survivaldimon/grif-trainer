@@ -6,23 +6,23 @@
 // Серия — дни подряд по ≥ 10 мин. Сегодня, пока не набрано 10 мин, серию не рвёт (считаем до вчера).
 // Пропуск в разгрузочную неделю (4-я неделя цикла) серию не рвёт и не продлевает: разгрузка — часть плана, отдых в ней не наказывается.
 const HB_MIN=600,HB_KEEP=400;
-const HB={add:0,t:0,timer:0};
+const HB={add:{},t:0,timer:0}; // add — ещё не сохранённые секунды по дням игры (до полуночи — в свой день)
 function hbData(){const o=lsGet('streak',null);return o&&o.d&&typeof o.d==='object'?{d:o.d,best:+o.best||0}:{d:{},best:0};}
 function hbSave(){
-  if(!(HB.add>0))return;const o=hbData(),k=isoDay(new Date());o.d[k]=Math.round((o.d[k]||0)+HB.add);HB.add=0;
+  const ks0=Object.keys(HB.add);if(!ks0.length)return;const o=hbData();ks0.forEach(k=>{o.d[k]=Math.round((o.d[k]||0)+HB.add[k]);});HB.add={};
   const ks=Object.keys(o.d).sort();if(ks.length>HB_KEEP)ks.slice(0,ks.length-HB_KEEP).forEach(x=>{o.d[x]=undefined;});
   o.best=Math.max(o.best,hbStreak(o).cur);lsSet('streak',o,1);hbRemindSync();
 }
 function hbTick(dt){
   const s=st.plan&&st.plan.segs[st.cur];if(!s||s.kind==='pause'||!(dt>0))return;
-  HB.add+=dt;const now=Date.now();
+  const now=Date.now(),k=isoDay(new Date(now-dt*1000));HB.add[k]=(HB.add[k]||0)+dt;
   if(now-HB.t>15000){HB.t=now;const was=hbStreak().today;hbSave();if(hbStreak().today!==was)hbRenderStreak();}
 }
 window.addEventListener('pagehide',()=>hbSave());
 const hbDeload=date=>{const i=dayIndexOf(date);return i>=0&&Math.floor(mod(i,28)/7)===3;};
 // cur — текущая серия, best — лучшая, today — сегодня уже засчитан, sec — секунды сегодня
 function hbStreak(o){
-  o=o||hbData();const tk=isoDay(new Date()),sec=k=>(o.d[k]||0)+(k===tk?HB.add:0),today=sec(tk)>=HB_MIN;
+  o=o||hbData();const tk=isoDay(new Date()),sec=k=>(o.d[k]||0)+(HB.add[k]||0),today=sec(tk)>=HB_MIN;
   const n0=new Date(),x=new Date(n0.getFullYear(),n0.getMonth(),n0.getDate());if(!today)x.setDate(x.getDate()-1);
   let cur=0;
   for(let n=0;n<HB_KEEP;n++,x.setDate(x.getDate()-1)){if(sec(isoDay(x))>=HB_MIN)cur++;else if(!hbDeload(x))break;}
@@ -52,8 +52,15 @@ const PWA={prompt:null,reg:null};
 const pwaStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}catch(e){return false;}};
 const pwaIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+  // обновление после деплоя: новый SW ставит весь SHELL новой версии разом, затем controllerchange — перезагружаем страницу,
+  // чтобы не было смеси старых и новых файлов. Во время тренировки (идёт таймер) перезагрузка ждёт, пока таймер не встанет.
+  const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)PWA.reload=true;pwaReload();});
   window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>{PWA.reg=r;navigator.serviceWorker.ready.then(()=>hbRemindSync());}).catch(()=>{});});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{PWA.reg&&PWA.reg.update();}catch(e){}pwaReload();}});
+  setInterval(pwaReload,5000);
 }
+function pwaReload(){if(PWA.reload&&!(st&&st.running)){PWA.reload=false;location.reload();}}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();PWA.prompt=e;hbRenderProfile();});
 window.addEventListener('appinstalled',()=>{PWA.prompt=null;hbRenderProfile();});
 /* ================= напоминание ================= */
@@ -102,7 +109,7 @@ function hbRenderProfile(){
   g('remindAt').setAttribute('aria-label',L('Время напоминания','Reminder time'));
   g('remindHint').textContent=na?L('Этот браузер не показывает уведомления. На iPhone сначала добавьте приложение на экран «Домой» (iOS 16.4+).','This browser has no notifications. On iPhone, add the app to the Home Screen first (iOS 16.4+).')
     :den?L('Уведомления запрещены в настройках браузера.','Notifications are blocked in the browser settings.')
-    :L('Приходит, если сегодня ещё нет 10 минут. Надёжно — пока приложение открыто или свёрнуто; закрытое на Android напомнит примерно раз в день, на iPhone закрытое не напоминает.','Shows only if today has under 10 minutes. Reliable while the app is open or in the background; when closed, Android reminds about once a day, iPhone does not.');
+    :L('Приходит, если сегодня ещё нет 10 минут. Точно в срок — пока приложение открыто; свёрнутое браузер может усыпить. Закрытое на Android напомнит примерно раз в день, на iPhone закрытое не напоминает.','Shows only if today has under 10 minutes. On time while the app is open; in the background the browser may suspend it. When closed, Android reminds about once a day, iPhone does not.');
 }
 function hbRender(){hbRenderStreak();hbRenderProfile();}
 document.getElementById('installBtn').addEventListener('click',async()=>{const p=PWA.prompt;if(!p)return;PWA.prompt=null;try{await p.prompt();}catch(e){}hbRenderProfile();});
