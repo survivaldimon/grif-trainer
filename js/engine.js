@@ -400,8 +400,40 @@ setInterval(()=>{
 
 /* ================= метроном ================= */
 const METERS={'4/4':[4],'3/4':[3],'6/8':[3,3],'5/8':[3,2],'7/8':[2,2,3],'9/8':[2,2,2,3],'11/8':[3,3,3,2],'12/8':[3,3,3,3],'13/16':[4,4,5]};
-const Mt={ctx:null,on:false,bpm:clamp(lsGet('bpm',100),30,320),meter:'4/4',sub:1,sw:false,burst:0,ladder:false,next:0,pulse:0,subi:0,bar:0,bc:0,timer:null,q:[]};
-function audio(){try{if(!Mt.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;Mt.ctx=new C();}if(Mt.ctx.state==='suspended')Mt.ctx.resume();return Mt.ctx;}catch(e){return null;}}
+const Mt={ctx:null,on:false,bpm:clamp(lsGet('bpm',100),30,320),meter:'4/4',sub:1,sw:false,burst:0,ladder:false,next:0,pulse:0,subi:0,bar:0,bc:0,timer:null,q:[],nodes:[],mode:'metro',groove:'auto'};
+// Звук на телефонах (аудит 2026-11-27):
+// - AudioContext создаётся и «будится» в обработчике жеста (pointerdown/keydown/touchend): iOS иначе держит его в suspended;
+// - iOS глушит Web Audio переключателем «Бесшумно»: просим категорию playback (navigator.audioSession, Safari 17+),
+//   а где её нет — держим зацикленный беззвучный <audio>, который переводит сессию в playback;
+// - после сворачивания/блокировки (state suspended или interrupted) — resume при возврате и на следующем жесте;
+// - фоновая вкладка: таймеры дросселируются до ~1 с, поэтому запас планирования растёт (LA), а отставшая сетка
+//   догоняет часы без «пачки» щелчков; запланированные узлы метронома снимаются при остановке (mtKill).
+function audio(){try{if(!Mt.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;Mt.ctx=new C({latencyHint:'interactive'});}if(Mt.ctx.state!=='running'&&Mt.ctx.state!=='closed'){const r=Mt.ctx.resume();if(r&&r.catch)r.catch(()=>{});}return Mt.ctx;}catch(e){return null;}}
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let silentEl=null;
+function silentWav(){
+  // 0,5 с тишины, 8 кГц, 8 бит: отдельный файл не нужен
+  const n=4000,b=new Uint8Array(44+n),v=new DataView(b.buffer),w=(o,x)=>{for(let i=0;i<x.length;i++)b[o+i]=x.charCodeAt(i);};
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);b.fill(128,44);
+  let t='';b.forEach(x=>{t+=String.fromCharCode(x);});return 'data:audio/wav;base64,'+btoa(t);
+}
+function audioUnlock(){
+  const c=audio();if(!c)return;
+  try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback';}catch(e){}
+  if(IOS&&!navigator.audioSession&&!silentEl){
+    try{silentEl=document.createElement('audio');silentEl.setAttribute('playsinline','');silentEl.loop=true;silentEl.preload='auto';silentEl.src=silentWav();const r=silentEl.play();if(r&&r.catch)r.catch(()=>{silentEl=null;});}catch(e){silentEl=null;}
+  }else if(silentEl&&silentEl.paused){try{const r=silentEl.play();if(r&&r.catch)r.catch(()=>{});}catch(e){}}
+  if(!Mt.unl){Mt.unl=true;try{const b=c.createBuffer(1,1,c.sampleRate),s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(0);}catch(e){}}
+}
+['pointerdown','keydown','touchend'].forEach(ev=>window.addEventListener(ev,()=>{if(!Mt.ctx||Mt.ctx.state!=='running'||!Mt.unl||(silentEl&&silentEl.paused))audioUnlock();},{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Mt.ctx&&Mt.ctx.state!=='running')audio();});
+window.addEventListener('pageshow',()=>{if(Mt.ctx&&Mt.ctx.state!=='running')audio();});
+// запас планирования: на виду 0,12 с, в фоне (таймеры раз в ~1 с) — 1,5 с
+const LA=()=>document.hidden?1.5:0.12;
+// задержка вывода: звук, запланированный на t, слышен около t+lat — на неё сдвигаем подсветку долей и нот
+function outLat(){const c=Mt.ctx;if(!c)return 0;const l=(c.outputLatency||0)+(c.baseLatency||0);return l>0&&l<0.5?l:0;}
+function mtNode(o,t){Mt.nodes.push({o,t});}
 function meterPulses(){return METERS[Mt.meter].reduce((a,b)=>a+b,0);}
 function groupStarts(){const s=new Set();let c=0;METERS[Mt.meter].forEach(g=>{s.add(c);c+=g;});return s;}
 function click(tm,level,rest){
@@ -411,14 +443,19 @@ function click(tm,level,rest){
   let v=[0.22,0.5,0.7,0.95][level];if(rest)v*=0.22;
   g.gain.setValueAtTime(0.0001,tm);g.gain.exponentialRampToValueAtTime(v,tm+0.002);g.gain.exponentialRampToValueAtTime(0.0001,tm+0.045);
   o.connect(g).connect(c.destination);o.start(tm);o.stop(tm+0.05);
+  if(Mt.on)mtNode(o,tm);
   return o;
 }
 function schedule(){
-  const c=Mt.ctx;const n=meterPulses(),gs=groupStarts();
-  while(Mt.next<c.currentTime+0.12){
+  const c=Mt.ctx;const n=meterPulses(),gs=groupStarts(),now=c.currentTime;
+  Mt.nodes=Mt.nodes.filter(x=>x.t>now-0.2);
+  // контекст стоял (свёрнут, заблокирован экран) — сетка догоняет часы молча, без пачки щелчков
+  let skip=Mt.next<now-0.05;
+  while(Mt.next<now+LA()){
+    if(skip&&Mt.next>=now)skip=false;
     const level=Mt.subi>0?0:(Mt.pulse===0?3:(gs.has(Mt.pulse)?2:1));
     const rest=Mt.burst>0&&Math.floor(Mt.bc/Mt.burst)%2===1;
-    click(Mt.next,level,rest);
+    if(!skip){if(Mt.mode==='drums'){if(Mt.subi===0)drumPulse(Mt.next,Mt.pulse,n,gs,rest);}else click(Mt.next,level,rest);}
     if(Mt.subi===0)Mt.q.push({t:Mt.next,p:Mt.pulse,rest});
     Mt.next+=60/Mt.bpm*subFrac(Mt.subi);Mt.subi++;
     if(Mt.subi>=Mt.sub){Mt.subi=0;Mt.pulse++;Mt.bc++;if(Mt.pulse>=n){Mt.pulse=0;Mt.bar++;if(Mt.ladder&&Mt.bar%8===0)setBpm(Mt.bpm+4);}}
@@ -426,8 +463,8 @@ function schedule(){
 }
 function draw(){
   if(!Mt.on)return;
-  const c=Mt.ctx;let last=null;
-  while(Mt.q.length&&Mt.q[0].t<=c.currentTime)last=Mt.q.shift();
+  const c=Mt.ctx,now=c.currentTime-outLat();let last=null;
+  while(Mt.q.length&&Mt.q[0].t<=now)last=Mt.q.shift();
   if(last){
     [...$('dots').children].forEach((el,k)=>{el.classList.toggle('on',k===last.p);el.classList.toggle('r',last.rest);});
     const ms=$('mState');
@@ -438,7 +475,9 @@ function draw(){
 }
 function renderDots(){const gs=groupStarts();$('dots').innerHTML=Array.from({length:meterPulses()},(_,k)=>'<i class="'+(gs.has(k)?'g':'')+'"></i>').join('');}
 function metroStart(at){const c=audio();if(!c){toast(L('Звук недоступен в этом браузере','Sound is not available in this browser'));return;}Mt.on=true;Mt.pulse=0;Mt.subi=0;Mt.bar=0;Mt.bc=0;Mt.q=[];Mt.next=at!=null?at:c.currentTime+0.08;schedule();Mt.timer=setInterval(schedule,25);$('mToggle').textContent=t('mOff');requestAnimationFrame(draw);wantWake();}
-function metroStop(){Mt.on=false;clearInterval(Mt.timer);Mt.timer=null;$('mToggle').textContent=t('mOn');$('mState').textContent='';$('mState').className='mstate';[...$('dots').children].forEach(el=>el.classList.remove('on','r'));}
+function metroStop(){Mt.on=false;clearInterval(Mt.timer);Mt.timer=null;mtKill();$('mToggle').textContent=t('mOn');$('mState').textContent='';$('mState').className='mstate';[...$('dots').children].forEach(el=>el.classList.remove('on','r'));}
+// снять уже запланированные, но не прозвучавшие удары (в фоне запас до 1,5 с)
+function mtKill(){const c=Mt.ctx,now=c?c.currentTime:0;Mt.nodes.forEach(x=>{if(x.t>now)try{x.o.stop(now);}catch(e){}});Mt.nodes=[];}
 function curExKey(){const s=st.plan&&st.plan.segs[st.cur];return s&&s.id?exKey(s.id):null;}
 // Память темпа по упражнению (бесплатная функция, решение автора от 2026-11-20).
 // grif.bpmEx — рабочий темп {exKey: bpm}, сохраняется при любой смене bpm на упражнении и подставляется при его старте;
@@ -542,8 +581,8 @@ function plNote(c,nt,t0,len,pm,vel){
 }
 // щелчок слэпа (удар о лады, ниже) и попа (струна хлопает о гриф, выше и звонче)
 function plSnap(c,t0,pop,vel){
-  const n=Math.floor(c.sampleRate*0.03),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
-  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(n*(pop?0.12:0.2)));
+  const key='snap'+(pop?'p':'s');let b=Pl.bufs[key];
+  if(!b){const n=Math.floor(c.sampleRate*0.03);b=Pl.bufs[key]=c.createBuffer(1,n,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(n*(pop?0.12:0.2)));}
   const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=b;
   f.type='bandpass';f.frequency.value=pop?3200:1800;f.Q.value=1.2;g.gain.value=vel*(pop?0.9:0.7);
   s.connect(f).connect(g).connect(plBassBus(c));s.start(t0);s.stop(t0+0.04);
@@ -561,19 +600,21 @@ function plTick(){
     if(!Pl.box){plStop();return;}
   }
   Pl.voices=Pl.voices.filter(v=>v.end>c.currentTime);
-  while(Pl.next<c.currentTime+0.15){
-    if(Pl.i>=Pl.ev.length){if(!Pl.loop||Pl.once){if(c.currentTime>=Pl.next)plStop();return;}Pl.i=0;}
+  const now=c.currentTime;let skip=Pl.next<now-0.05; // контекст стоял — догоняем молча
+  while(Pl.next<now+LA()+0.03){
+    if(Pl.i>=Pl.ev.length){if(!Pl.loop||Pl.once){if(now>=Pl.next)plStop();return;}Pl.i=0;}
     const e=Pl.ev[Pl.i],spb=60/Mt.bpm,len=e.dur*spb;
-    if(!e.rest){const vel=0.9/Math.sqrt(e.notes.length);e.notes.forEach(nt=>plNote(c,nt,Pl.next,len,e.pm,nt.tech&&nt.tech!=='S'&&nt.tech!=='P'?vel*0.6:vel));}
-    if(!Mt.on)for(let p=Math.ceil(Pl.pos-EPS);p<Pl.pos+e.dur-EPS;p++)plClick(c,Pl.next+(p-Pl.pos)*spb,mod(p,Pl.bar)===0);
+    if(skip&&Pl.next+len>now)skip=false;
+    if(!e.rest&&!skip){const vel=0.9/Math.sqrt(e.notes.length);e.notes.forEach(nt=>plNote(c,nt,Pl.next,len,e.pm,nt.tech&&nt.tech!=='S'&&nt.tech!=='P'?vel*0.6:vel));}
+    if(!Mt.on&&!skip)for(let p=Math.ceil(Pl.pos-EPS);p<Pl.pos+e.dur-EPS;p++)plClick(c,Pl.next+(p-Pl.pos)*spb,mod(p,Pl.bar)===0);
     Pl.q.push({t:Pl.next,id:e.id});
     Pl.next+=len;Pl.pos+=e.dur;Pl.i++;
   }
 }
 function plDraw(){
   if(!Pl.on)return;
-  const c=Mt.ctx;let last=null;
-  while(Pl.q.length&&Pl.q[0].t<=c.currentTime)last=Pl.q.shift();
+  const c=Mt.ctx,now=c.currentTime-outLat();let last=null;
+  while(Pl.q.length&&Pl.q[0].t<=now)last=Pl.q.shift();
   if(last&&Pl.box&&last.id!==Pl.lit){
     Pl.box.querySelectorAll('.on[data-e]').forEach(el=>el.classList.remove('on'));
     const els=Pl.box.querySelectorAll('[data-e="'+last.id+'"]');els.forEach(el=>el.classList.add('on'));Pl.lit=last.id;
