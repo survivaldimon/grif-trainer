@@ -84,6 +84,7 @@
           </div>
         </section>
         <div id="notice" hidden class="notice"></div>
+        <div class="streak" id="streakCard"></div>
         <div class="seg tseg" id="timeChips" role="group"></div>
         <div class="dayprog">
           <div class="pbar" id="dayBar"></div>
@@ -183,6 +184,8 @@
       <div class="setrow"><span class="lbl" data-i="themeLabel"></span>
         <div class="lang" id="themeSw" role="group"><button data-theme-set="auto"></button><button data-theme-set="light"></button><button data-theme-set="dark"></button></div>
       </div>
+      <div class="setrow" id="installRow"><span class="lbl" id="installLbl"></span><button class="btn" id="installBtn" type="button" hidden></button><p class="hint" id="installHint" hidden></p></div>
+      <div class="setrow" id="remindRow"><span class="lbl" id="remindLbl"></span><label class="rmd"><input type="checkbox" id="remindOn"> <input type="time" id="remindAt" value="19:00"></label><p class="hint" id="remindHint"></p></div>
     </div>
     <section class="about">
       <details class="gl"><summary><h3 data-i="aboutT"></h3></summary><ul id="aboutL"></ul></details>
@@ -235,6 +238,7 @@
 <script src="js/practice.js"></script>
 <script src="js/progress.js"></script>
 <script src="js/main.js"></script>
+<script src="js/habit.js"></script>
 
 <!-- Аккаунт (необязательный): вход через Supabase и синхронизация настроек grif.* между устройствами.
      Без url/key ничего не грузится и строка в настройках скрыта. Ключ — публичный anon/publishable, не секретный. Схема БД — docs/supabase.sql. -->

@@ -12,7 +12,7 @@ const prId=()=>{try{if(crypto.randomUUID)return crypto.randomUUID();}catch(e){}r
 function prQueue(){const q=lsGet('logq',null);return q&&Array.isArray(q.log)&&Array.isArray(q.ses)?q:{log:[],ses:[]};}
 function prSave(q){lsSet('logq',q,1);try{window.dispatchEvent(new Event('grif:log'));}catch(e){}}
 // вызывает цикл таймера: dt — секунды с прошлого тика, только пока таймер идёт
-function prTick(dt){if(!st.running||!(dt>0))return;const k=st.cur;PR.sec[k]=(PR.sec[k]||0)+Math.min(dt,2);}
+function prTick(dt){if(!st.running||!(dt>0))return;const k=st.cur;PR.sec[k]=(PR.sec[k]||0)+Math.min(dt,2);hbTick(Math.min(dt,2));}
 const prPlayed=()=>Object.values(PR.sec).reduce((a,x)=>a+x,0);
 // запись журнала по сегменту k (её же «Прогресс» берёт для ещё не записанного сегмента)
 function prRow(k,sec,u){
