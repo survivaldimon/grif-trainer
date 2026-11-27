@@ -10,6 +10,8 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://riffgym.app';
 const LANGS = ['en', 'ru'];
+// обрезка по границе слова
+const clip = (s, n) => { s = String(s).replace(/\s+/g, ' ').trim(); if (s.length <= n) return s; const c = s.slice(0, n - 1), k = c.lastIndexOf(' '); return (k > n / 2 ? c.slice(0, k) : c).replace(/[\s,.;:—-]+$/, '') + '…'; };
 const TODAY = new Date().toISOString().slice(0, 10);
 
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -182,9 +184,11 @@ ${L.groups.map(g => `<h2>${esc(g.name)}</h2>
 function exPage(p, lang, id) {
   const L = p.langs[lang], e = L.ex[id], title = profTitle(p, lang), i = p.ids.indexOf(id);
   const prev = p.ids[i - 1], next = p.ids[i + 1];
-  const crumbs = [['RiffGym', '/'], [T(lang, 'Упражнения', 'Exercises'), hubPath(lang)], [title, listPath(p, lang)], [e.name, exPath(p, lang, id)]];
+  // у разминки названия одинаковы во всех профилях: в заголовок — жанр и инструмент
+  const warm = /^W\d/.test(id), nm = warm ? `${e.name} — ${L.gname}, ${L.iname.toLowerCase()}` : e.name;
+  const crumbs = [['RiffGym', '/'], [T(lang, 'Упражнения', 'Exercises'), hubPath(lang)], [title, listPath(p, lang)], [nm, exPath(p, lang, id)]];
   const grp = L.groups.find(g => g.list.includes(id));
-  let body = `<h1>${esc(e.name)}</h1>
+  let body = `<h1>${esc(nm)}</h1>
 <p class="lead">${esc(e.goal)}</p>
 <a class="cta" href="${appUrl(p, lang)}">${T(lang, 'Тренироваться в RiffGym', 'Practice in RiffGym')}</a>
 <h2>${T(lang, 'Как играть', 'How to play')}</h2>
@@ -203,28 +207,67 @@ ${e.note ? `<p>${esc(e.note)}</p>` : ''}<div class="tabbox"><div class="tabhd"><
   const ld = { '@context': 'https://schema.org', '@type': 'HowTo', name: e.name, description: e.goal, inLanguage: lang, url: SITE + exPath(p, lang, id),
     step: [{ '@type': 'HowToStep', text: e.how }].concat(e.tip ? [{ '@type': 'HowToStep', text: e.tip }] : []),
     isPartOf: { '@type': 'WebApplication', name: 'RiffGym', url: SITE + '/' } };
-  const desc = (e.goal + ' ' + e.how).replace(/\s+/g, ' ').slice(0, 155);
-  return layout({ lang, title: `${e.name} — ${title} | RiffGym`, desc, pathOf: l => exPath(p, l, id), crumbs, body, ld });
+  const desc = clip(e.goal + ' ' + e.how, 155);
+  return layout({ lang, title: warm ? `${nm} | RiffGym` : `${e.name} — ${title} | RiffGym`, desc, pathOf: l => exPath(p, l, id), crumbs, body, ld });
 }
 
 // ---------- запись ----------
-function write(rel, html) { const f = path.join(ROOT, rel, 'index.html'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); }
-
+// en/ и ru/ генерируются целиком: всё, чего нет в наборе страниц, удаляется.
+// --check: ничего не пишет, сравнивает с файлами на диске и выходит с кодом 1, если страницы устарели (тест на свежесть).
+const CHECK = process.argv.includes('--check');
+const norm = s => s.replace(/\r/g, '');
 const data = await collect();
-for (const lang of LANGS) fs.rmSync(path.join(ROOT, lang), { recursive: true, force: true });
-fs.writeFileSync(path.join(ROOT, 'css', 'seo.css'), CSS);
-const urls = [];
+const pages = new Map(), urls = [];
+const add = (rel, html, pr) => { pages.set(rel, html); urls.push([rel, pr]); };
 for (const lang of LANGS) {
-  write(hubPath(lang), hubPage(data, lang)); urls.push([hubPath(lang), '0.7']);
+  add(hubPath(lang), hubPage(data, lang), '0.7');
   for (const p of data) {
-    write(listPath(p, lang), listPage(p, lang, data)); urls.push([listPath(p, lang), '0.6']);
-    for (const id of p.ids) { write(exPath(p, lang, id), exPage(p, lang, id)); urls.push([exPath(p, lang, id), '0.5']); }
+    add(listPath(p, lang), listPage(p, lang, data), '0.6');
+    for (const id of p.ids) add(exPath(p, lang, id), exPage(p, lang, id), '0.5');
   }
 }
-// sitemap: страницы приложения сохраняются, SEO-страницы перезаписываются
-const sm = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
-const keep = [...sm.matchAll(/<url><loc>[^<]*<\/loc>.*?<\/url>/g)].map(m => m[0]).filter(l => !/riffgym\.app\/(en|ru)\//.test(l));
-fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+const fileOf = rel => path.join(ROOT, rel, 'index.html');
+const read = f => { try { return norm(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
+const onDisk = [];
+for (const lang of LANGS) (function walk(d) {
+  if (!fs.existsSync(d)) return;
+  for (const x of fs.readdirSync(d, { withFileTypes: true })) { const q = path.join(d, x.name); if (x.isDirectory()) walk(q); else onDisk.push(q); }
+})(path.join(ROOT, lang));
+const want = new Set([...pages.keys()].map(fileOf));
+const changed = [...pages].filter(([rel, html]) => read(fileOf(rel)) !== norm(html)).map(([rel]) => rel);
+const stale = onDisk.filter(f => !want.has(f));
+if (read(path.join(ROOT, 'css', 'seo.css')) !== norm(CSS)) changed.push('/css/seo.css');
+
+// sitemap: страницы приложения сохраняются; у SEO-страницы lastmod прежний, если её содержимое не изменилось
+const smFile = path.join(ROOT, 'sitemap.xml'), sm = read(smFile) || '';
+const rows = [...sm.matchAll(/<url><loc>([^<]*)<\/loc>.*?<\/url>/g)];
+const keep = rows.map(m => m[0]).filter(l => !/riffgym\.app\/(en|ru)\//.test(l));
+const oldMod = new Map(rows.map(m => [m[1], (m[0].match(/<lastmod>([^<]+)/) || [])[1]]));
+const chg = new Set(changed);
+const smNew = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
   keep.map(l => '  ' + l + '\n').join('') +
-  urls.map(([u, pr]) => `  <url><loc>${SITE}${u}</loc><lastmod>${TODAY}</lastmod><changefreq>monthly</changefreq><priority>${pr}</priority></url>\n`).join('') + '</urlset>\n');
-console.log(`pages: ${urls.length} (${data.length} genre+instrument × ${LANGS.length} langs)`);
+  urls.map(([u, pr]) => `  <url><loc>${SITE}${u}</loc><lastmod>${!chg.has(u) && oldMod.get(SITE + u) || TODAY}</lastmod><changefreq>monthly</changefreq><priority>${pr}</priority></url>\n`).join('') + '</urlset>\n';
+
+if (CHECK) {
+  const smBad = norm(sm) !== smNew;
+  if (changed.length || stale.length || smBad) {
+    console.log(`stale SEO pages: ${changed.length} changed, ${stale.length} extra${smBad ? ', sitemap differs' : ''}. Run: node tools/gen-seo.mjs`);
+    changed.slice(0, 10).forEach(x => console.log('  changed ' + x)); stale.slice(0, 10).forEach(x => console.log('  extra ' + path.relative(ROOT, x)));
+    process.exit(1);
+  }
+  console.log(`SEO pages up to date: ${pages.size}`);
+} else {
+  for (const rel of changed) {
+    if (rel === '/css/seo.css') { fs.writeFileSync(path.join(ROOT, 'css', 'seo.css'), CSS); continue; }
+    fs.mkdirSync(path.dirname(fileOf(rel)), { recursive: true }); fs.writeFileSync(fileOf(rel), pages.get(rel));
+  }
+  stale.forEach(f => fs.rmSync(f));
+  // пустые папки после удаления
+  for (const lang of LANGS) (function prune(d) {
+    if (!fs.existsSync(d)) return;
+    for (const x of fs.readdirSync(d, { withFileTypes: true })) if (x.isDirectory()) prune(path.join(d, x.name));
+    if (!fs.readdirSync(d).length) fs.rmdirSync(d);
+  })(path.join(ROOT, lang));
+  fs.writeFileSync(smFile, smNew);
+  console.log(`pages: ${pages.size} (${data.length} genre+instrument × ${LANGS.length} langs), changed ${changed.length}, removed ${stale.length}`);
+}

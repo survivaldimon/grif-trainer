@@ -63,6 +63,16 @@ test('SEO-страницы: число, ссылки, мета, EN без кир
   expect(list.filter(f => !locs.has(SITE + urlPath(f)))).toEqual([]);
 });
 
+// Свежесть: генератор в режиме --check строит все страницы заново и сравнивает с закоммиченными (без записи).
+// Падает, если упражнения, жанры или табы поменяли и забыли запустить node tools/gen-seo.mjs.
+test('SEO-страницы совпадают с генератором (не забыли перегенерировать)', async () => {
+  test.setTimeout(600000);
+  const { spawnSync } = require('child_process');
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'gen-seo.mjs'), '--check'], { cwd: ROOT, encoding: 'utf8' });
+  expect(r.stdout + r.stderr).toContain('up to date');
+  expect(r.status).toBe(0);
+});
+
 test('SEO-страница упражнения: таб SVG и уровни', async () => {
   const dir = path.join(ROOT, 'en', 'metal-guitar-exercises');
   const ex = fs.readdirSync(dir).find(n => n.startsWith('b1-'));
