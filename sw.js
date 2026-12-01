@@ -3,11 +3,11 @@
 // Новый SW скачивает весь SHELL разом (в обход HTTP-кэша) в кэш новой версии, затем страница перезагружается
 // по controllerchange — смеси старого index.html и нового engine.js не бывает. Файлы SHELL отдаются только из кэша своей версии.
 'use strict';
-const VERSION='riffgym-v2';
+const VERSION='riffgym-v3';
 const DATA='riffgym-data'; // настройки напоминания, переживают смену версии
 const ART=['arp','base','combo','hand','hero','music','rest','rhythm','test','warm'].map(n=>'img/art/'+n+'.jpg');
 const SHELL=['index.html','css/app.css','manifest.webmanifest','favicon.ico',
-  'js/icons.js','js/core.js','js/ex-guitar.js','js/ex-bass.js','js/engine.js','js/blues.js','js/genres.js','js/library.js','js/ui.js','js/practice.js','js/progress.js','js/main.js','js/habit.js',
+  'js/icons.js','js/core.js','js/ex-guitar.js','js/ex-bass.js','js/engine.js','js/drums.js','js/blues.js','js/genres.js','js/metal-styles.js','js/library.js','js/ui.js','js/practice.js','js/metrics.js','js/progress.js','js/share.js','js/main.js','js/habit.js',
   'img/icon.svg','img/icon-192.png','img/icon-512.png','img/icon-180.png',...ART];
 const FONTS='https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap';
 const BASE=new URL('./',self.location).pathname; // корень сайта (на GitHub Pages без домена — /grif-trainer/)

@@ -139,7 +139,7 @@ test('EN: ни на одном экране нет кириллицы (текс�
 
 test('«Мой инструмент»: чипы на обложке дня открывают шторку, выбор меняет чипы, Esc и «Готово» закрывают; строка в профиле', async ({ page }) => {
   const errors = await openApp(page, 'ru');
-  await expect(page.locator('#instChips [data-ichip="genre"]')).toHaveText('Дэт-метал');
+  await expect(page.locator('#instChips [data-ichip="genre"]')).toHaveText('Метал · Дэт');
   await expect(page.locator('#instChips [data-ichip="inst"]')).toHaveText('Гитара · 6');
   await expect(page.locator('#instChips [data-ichip="tune"]')).toHaveText('E стандарт');
   await page.click('#instChips [data-ichip="inst"]');
